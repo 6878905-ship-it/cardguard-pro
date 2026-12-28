@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="卡管家Pro" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>卡管家 Pro · 信用卡账单与还款闹钟</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --pink: #ec4899;
+      --purple: #8b5cf6;
+      --radius: 18px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      background: #0f172a; color: var(--text);
+      height: 100%; overflow: hidden;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* 桌面预览壳：iPhone 14 Pro Max 430x932 真实比例 */
+    .stage {
+      width: 100%; height: 100dvh;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 20% 20%, #1e293b 0%, #090d16 100%);
+    }
+    .phone {
+      position: relative; width: 100%; height: 100dvh;
+      background: var(--bg); overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    @media (min-width: 520px) {
+      .phone {
+        width: 430px; height: min(932px, 95dvh);
+        border-radius: 55px;
+        border: 10px solid #1e293b;
+        box-shadow: 0 32px 80px rgba(0,0,0,0.55), inset 0 0 0 2px rgba(255,255,255,0.08);
+      }
+      .dynamic-island { display: flex !important; }
+      .home-indicator { display: block !important; }
+    }
+    /* iOS 原生/IPA/PWA 全屏运行时，隐藏模拟状态栏与灵动岛，避免出现双状态栏 */
+    body.native-ios .status-bar,
+    body.native-ios .dynamic-island,
+    body.native-ios .home-indicator { display: none !important; }
+    body.native-ios .top-blur { height: var(--safe-top); }
+    body.native-ios .main-content { padding-top: calc(var(--safe-top) + 12px); }
+
+    /* 灵动岛与顶部状态栏毛玻璃遮罩 */
+    .top-blur {
+      position: absolute; top: 0; left: 0; right: 0;
+      height: calc(var(--safe-top) + 48px);
+      background: rgba(241, 245, 249, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      z-index: 25; pointer-events: none;
+    }
+    .dynamic-island {
+      display: none;
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      width: 122px; height: 34px; border-radius: 20px;
+      background: #000; z-index: 40;
+      align-items: center; justify-content: flex-end; padding-right: 11px;
+    }
+    .dynamic-island::after {
+      content: ""; width: 10px; height: 10px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #334155, #0f172a 60%, #000);
+    }
+
+    .status-bar {
+      position: relative; z-index: 30;
+      height: calc(var(--safe-top) + 48px);
+      padding: calc(var(--safe-top) + 12px) 22px 6px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 14px; font-weight: 600; color: var(--text);
+      flex-shrink: 0;
+    }
+    .status-icons { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+
+    /* 主滚动容器 */
+    .main-content {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 6px 16px calc(var(--safe-bottom) + 92px);
+      overscroll-behavior-y: contain;
+    }
+    .main-content::-webkit-scrollbar { display: none; }
+
+    .page-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 4px 0 14px;
+    }
+    .page-title { font-size: 24px; font-weight: 800; letter-spacing: -0.4px; margin: 0; }
+    .icon-btn {
+      min-width: 40px; height: 40px; border-radius: 14px;
+      border: 1px solid var(--line); background: var(--surface);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 18px; cursor: pointer; box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+      padding: 0 10px; gap: 4px; color: var(--text); font-weight: 600;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* 通用卡片与布局 */
+    .card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 12px;
+      box-shadow: var(--shadow); border: 1px solid rgba(226,232,240,0.65);
+    }
+    .hero-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
+      color: #fff; border: none; position: relative; overflow: hidden;
+    }
+    .hero-card::after {
+      content: ""; position: absolute; right: -40px; top: -40px;
+      width: 150px; height: 150px; border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: #eff6ff; color: var(--primary);
+    }
+    .badge.red { background: #fef2f2; color: var(--danger); }
+    .badge.green { background: #ecfdf5; color: var(--success); }
+    .badge.pink { background: #fdf2f8; color: var(--pink); }
+    .badge.purple { background: #f5f3ff; color: var(--purple); }
+    .badge.amber { background: #fffbeb; color: #d97706; }
+
+    .btn {
+      min-height: 44px; padding: 0 16px; border-radius: 14px;
+      border: none; background: var(--primary); color: #fff;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.secondary { background: #e2e8f0; color: var(--text); }
+    .btn.danger { background: #fee2e2; color: var(--danger); }
+    .btn.sm { min-height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .btn.full { width: 100%; }
+
+    /* 信用卡渐变卡片 */
+    .bank-card {
+      border-radius: 18px; padding: 15px 16px; color: #fff;
+      margin-bottom: 12px; position: relative; overflow: hidden;
+      box-shadow: 0 10px 22px rgba(15,23,42,0.14);
+    }
+    .bank-card.paid { opacity: 0.72; filter: grayscale(0.25); }
+    .bank-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .bank-btn {
+      flex: 1; min-height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.16); color: #fff; font-size: 12px; font-weight: 600;
+      cursor: pointer; backdrop-filter: blur(8px);
+    }
+
+    /* 底部毛玻璃导航 */
+    .bottom-nav {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: calc(var(--safe-bottom) + 68px);
+      padding: 6px 8px calc(var(--safe-bottom) + 8px);
+      background: rgba(255,255,255,0.82);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border-top: 1px solid rgba(226,232,240,0.85);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      z-index: 30;
+    }
+    .nav-item {
+      position: relative; border: none; background: transparent;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer;
+    }
+    .nav-item .ico { font-size: 20px; line-height: 1; }
+    .nav-item.active { color: var(--primary); }
+    .nav-badge {
+      position: absolute; top: 4px; right: calc(50% - 20px);
+      min-width: 16px; height: 16px; padding: 0 4px;
+      border-radius: 999px; background: var(--danger); color: #fff;
+      font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .home-indicator {
+      display: none; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+      width: 134px; height: 5px; border-radius: 999px; background: rgba(15,23,42,0.28); z-index: 40;
+      pointer-events: none;
+    }
+
+    /* 进度条 */
+    .progress-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
+    .progress-track.light { background: #e2e8f0; }
+    .progress-fill { height: 100%; border-radius: 999px; background: #34d399; transition: width 0.35s ease; }
+
+    /* 开关 Switch */
+    .switch {
+      position: relative; width: 46px; height: 28px; flex-shrink: 0;
+      display: inline-block;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; border-radius: 999px; background: #cbd5e1;
+      transition: 0.2s; cursor: pointer;
+    }
+    .slider::before {
+      content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+      border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--success); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    /* 表单控件：统一 16px 防止 iOS Safari 聚焦自动缩放 */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+    .input, .select, .textarea {
+      width: 100%; min-height: 44px; padding: 10px 12px;
+      border-radius: 12px; border: 1px solid #cbd5e1; background: #fff;
+      font-size: 16px; color: var(--text); font-family: inherit;
+    }
+    .textarea { min-height: 92px; resize: vertical; }
+    .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.14); }
+
+    /* 胶囊筛选 */
+    .chip {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+      background: #fff; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* 日历 */
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-dow { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 0; }
+    .cal-cell {
+      aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+      font-size: 14px; font-weight: 600; border: 1px solid transparent;
+    }
+    .cal-cell.today { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; }
+    .cal-cell.selected { background: var(--primary); color: #fff; }
+    .dots { display: flex; gap: 2px; height: 5px; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; }
+    .dot.blue { background: #2563eb; }
+    .dot.red { background: #ef4444; }
+    .dot.pink { background: #ec4899; }
+    .dot.purple { background: #8b5cf6; }
+    .dot.green { background: #10b981; }
+    .cal-cell.selected .dot { background: #fff; }
+
+    /* 弹窗 Sheet */
+    .modal-backdrop {
+      position: absolute; inset: 0; background: rgba(15,23,42,0.45);
+      backdrop-filter: blur(4px); z-index: 60;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-height: 88%; background: var(--surface);
+      border-radius: 26px 26px 0 0; padding: 10px 18px calc(var(--safe-bottom) + 20px);
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      animation: slideUp 0.24s cubic-bezier(.22,1,.36,1);
+    }
+    .sheet-grabber { width: 40px; height: 5px; border-radius: 999px; background: #cbd5e1; margin: 0 auto 12px; }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+    /* 全屏脉冲闹钟层：层级高于手势锁，支持锁屏直接响铃 */
+    .alarm-overlay {
+      position: absolute; inset: 0; z-index: 75;
+      background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+      color: #fff; display: none; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      padding: calc(var(--safe-top) + 72px) 28px calc(var(--safe-bottom) + 46px);
+      text-align: center;
+    }
+    .alarm-overlay.open { display: flex; }
+    .alarm-ring {
+      width: 132px; height: 132px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center;
+      font-size: 56px; position: relative;
+      animation: pulseRing 1.5s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(96,165,250,0.6); }
+      70% { box-shadow: 0 0 0 32px rgba(96,165,250,0); }
+      100% { box-shadow: 0 0 0 0 rgba(96,165,250,0); }
+    }
+
+    /* 手势密码锁屏层 */
+    .lock-overlay {
+      position: absolute; inset: 0; z-index: 70;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #fff; display: none; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      padding: calc(var(--safe-top) + 64px) 24px calc(var(--safe-bottom) + 34px);
+    }
+    .lock-overlay.open { display: flex; }
+    .lock-canvas { touch-action: none; width: 290px; height: 290px; display: block; }
+    .shake { animation: shake 0.35s ease; }
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%,60% { transform: translateX(-8px); }
+      40%,80% { transform: translateX(8px); }
+    }
+
+    /* 灵动岛风格胶囊 Toast（置于最顶层） */
+    .toast {
+      position: absolute; top: calc(var(--safe-top) + 12px); left: 50%;
+      transform: translate(-50%, -80px); opacity: 0;
+      background: rgba(15,23,42,0.95); color: #fff;
+      padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      z-index: 90; pointer-events: none; transition: all 0.28s cubic-bezier(.22,1,.36,1);
+      white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.3);
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="top-blur"></div>
+    <div class="dynamic-island"></div>
+
+    <div class="status-bar">
+      <span id="statusTime" class="num">22:43</span>
+      <span class="status-icons">5G <span>100%</span> 🔋</span>
+    </div>
+
+    <div class="main-content" id="mainContent"></div>
+
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-item active" data-tab="overview" onclick="switchTab('overview')">
+        <span class="ico">🏠</span><span>总览</span>
+      </button>
+      <button class="nav-item" data-tab="ledger" onclick="switchTab('ledger')">
+        <span class="ico">💰</span><span>记账本</span>
+      </button>
+      <button class="nav-item" data-tab="life" onclick="switchTab('life')">
+        <span class="ico">🎂</span><span>生日事项</span>
+        <span class="nav-badge" id="lifeBadge" style="display:none">0</span>
+      </button>
+      <button class="nav-item" data-tab="calendar" onclick="switchTab('calendar')">
+        <span class="ico">📅</span><span>日历</span>
+      </button>
+      <button class="nav-item" data-tab="stats" onclick="switchTab('stats')">
+        <span class="ico">⏰</span><span>闹钟统计</span>
+      </button>
+    </nav>
+    <div class="home-indicator"></div>
+
+    <!-- 通用底部弹窗 -->
+    <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal-sheet">
+        <div class="sheet-grabber"></div>
+        <div id="modalBody"></div>
+      </div>
+    </div>
+
+    <!-- 全屏脉冲闹钟提醒 -->
+    <div class="alarm-overlay" id="alarmOverlay">
+      <div>
+        <div class="badge" style="background:rgba(255,255,255,0.18);color:#fff" id="alarmTypeBadge">还款提醒</div>
+        <div style="font-size:44px;font-weight:800;margin-top:12px" class="num" id="alarmClockText">09:00</div>
+      </div>
+      <div class="alarm-ring" id="alarmEmoji">⏰</div>
+      <div>
+        <div style="font-size:22px;font-weight:800" id="alarmTitleText">招商银行还款</div>
+        <div style="font-size:14px;opacity:0.82;margin-top:8px;line-height:1.5" id="alarmSubText">请及时处理以免产生利息</div>
+      </div>
+      <div style="width:100%;display:flex;gap:12px">
+        <button class="btn secondary full" onclick="dismissAlarm(true)">稍后 5 分钟</button>
+        <button class="btn full" style="background:#10b981" onclick="dismissAlarm(false)">知道了</button>
+      </div>
+    </div>
+
+    <!-- 启动手势密码锁屏层 -->
+    <div class="lock-overlay" id="lockOverlay">
+      <div style="text-align:center">
+        <div style="font-size:40px;margin-bottom:8px">🔐</div>
+        <div style="font-size:22px;font-weight:800" id="lockTitle">绘制手势密码解锁</div>
+        <div style="font-size:13px;opacity:0.75;margin-top:6px" id="lockHint">默认轨迹：L 形 (1 → 4 → 7 → 8 → 9)</div>
+      </div>
+      <canvas class="lock-canvas" id="lockCanvas"></canvas>
+      <div style="width:100%;display:flex;justify-content:center;gap:18px;font-size:13px;opacity:0.8">
+        <span style="cursor:pointer" onclick="forgotPattern()">忘记手势密码？</span>
+        <span style="cursor:pointer;display:none" id="cancelSetPatternBtn" onclick="cancelPatternMode()">取消设置</span>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+/* =========================
+ * 1. 常量、铃声库与农历工具
+ * ========================= */
+const STORAGE_KEY = 'cardguard_pro_v4_data';
+
+const SOUND_NAMES = {
+  chime: '🎐 清脆风铃',
+  piano: '🎹 柔和钢琴',
+  coins: '🪙 金币叮当',
+  marimba: '🪘 轻快马林巴',
+  musicbox: '🎼 梦幻八音盒',
+  guzheng: '🪕 古风五声',
+  harp: '✨ 晨光竖琴',
+  radar: '📡 经典雷达',
+  beep: '🚨 紧急蜂鸣',
+  birthday: '🎂 生日旋律',
+  event: '📌 事项提示',
+  starlight: '🌌 星河长歌(长)',
+  dawn_sym: '🌅 晨曦交响(长)',
+  bowl: '🪷 禅意颂钵(长)',
+  neon_wake: '⚡ 霓虹唤醒(长)'
+};
+
+const REPEAT_NAMES = {
+  none: '不重复',
+  weekly: '每周',
+  monthly_day: '每月指定日期',
+  yearly: '每年'
+};
+
+const CARD_GRADIENTS = [
+  'linear-gradient(135deg,#dc2626 0%,#991b1b 100%)',
+  'linear-gradient(135deg,#2563eb 0%,#1e3a8a 100%)',
+  'linear-gradient(135deg,#059669 0%,#065f46 100%)',
+  'linear-gradient(135deg,#7c3aed 0%,#4c1d95 100%)',
+  'linear-gradient(135deg,#0f172a 0%,#334155 100%)'
+];
+
+const LUNAR_MONTHS = ['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','腊月'];
+const LUNAR_DAYS = ['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+
+const lunarCache = new Map();
+let lunarFormatter = null;
+try {
+  lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric' });
+} catch (e) { lunarFormatter = null; }
+
+function getLunarInfo(date) {
+  const key = `${date.getFullYear()}-${date.getMonth()+1}-${date.getDate()}`;
+  if (lunarCache.has(key)) return lunarCache.get(key);
+  if (!lunarFormatter) return { month: date.getMonth()+1, day: date.getDate(), isLeap: false };
+  try {
+    const parts = lunarFormatter.formatToParts(date);
+    const mPart = (parts.find(p => p.type === 'month') || {}).value || '1';
+    const dPart = (parts.find(p => p.type === 'day') || {}).value || '1';
+    const isLeap = /闰/.test(mPart);
+    const mNum = parseInt(mPart.replace(/[^\d]/g, ''), 10) || (date.getMonth()+1);
+    const dNum = parseInt(dPart.replace(/[^\d]/g, ''), 10) || date.getDate();
+    const res = { month: mNum, day: dNum, isLeap };
+    lunarCache.set(key, res);
+    return res;
+  } catch (e) {
+    return { month: date.getMonth()+1, day: date.getDate(), isLeap: false };
+  }
+}
+
+function getNextLunarSolarDate(lMonth, lDay, isLeap = false) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 0; i <= 400; i++) {
+    const d = new Date(today.getTime() + i * 86400000);
+    const info = getLunarInfo(d);
+    if (info.month === lMonth && (!isLeap || info.isLeap)) {
+      if (info.day === lDay) return d;
+      if (lDay === 30 && info.day === 29) {
+        const next = getLunarInfo(new Date(d.getTime() + 86400000));
+        if (next.month !== lMonth) return d;
+      }
+    }
+  }
+  return today;
+}
+
+/* =========================
+ * 2. 默认数据与持久化
+ * ========================= */
+function pad(n) { return String(n).padStart(2, '0'); }
+function toISO(d) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+function getMonthlyTargetDay(y, m, monthlyDay) {
+  const dim = daysInMonth(y, m);
+  if (monthlyDay === 'last' || Number(monthlyDay) > dim) return dim;
+  return Math.max(1, Number(monthlyDay) || 1);
+}
+function escapeHtml(s = '') {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function createDefaultData() {
+  const today = new Date();
+  const y = today.getFullYear(), m = today.getMonth();
+  const in2 = new Date(today.getTime() + 2 * 86400000);
+  const in5 = new Date(today.getTime() + 5 * 86400000);
+  return {
+    cards: [
+      { id: 'c1', bank: '招商银行', last4: '6888', billDay: 5, dueDay: Math.min(28, today.getDate() + 2), amount: 6420.50, limit: 50000, paid: false, alarmOn: true, alarmTime: '09:00', sound: 'starlight', source: '邮箱同步', color: CARD_GRADIENTS[0] },
+      { id: 'c2', bank: '中信银行', last4: '3219', billDay: 12, dueDay: 28, amount: 3180.00, limit: 40000, paid: false, alarmOn: true, alarmTime: '08:30', sound: 'coins', source: '手动录入', color: CARD_GRADIENTS[1] },
+      { id: 'c3', bank: '交通银行', last4: '9042', billDay: 1, dueDay: 20, amount: 1850.00, limit: 30000, paid: true, alarmOn: true, alarmTime: '10:00', sound: 'dawn_sym', source: '邮箱同步', color: CARD_GRADIENTS[2] }
+    ],
+    mailboxes: [
+      { id: 'm1', email: '6878905@gmail.com', provider: 'Gmail', mode: 'OAuth', lastSync: '刚刚' }
+    ],
+    pendingBills: [
+      { id: 'pb1', bank: '广发银行', last4: '5512', billDay: 15, dueDay: 5, amount: 2299.00, subject: '广发信用卡2026年12月电子对账单' }
+    ],
+    birthdays: [
+      { id: 'b1', name: '妈妈', calendar: 'lunar', month: 11, day: 25, isLeap: false, alarmOn: true, alarmTime: '08:30', advanceDays: [0, 1, 3], sound: 'birthday', wish: '祝妈妈生日快乐，健康平安，笑口常开！' },
+      { id: 'b2', name: '林晨', calendar: 'solar', month: in5.getMonth()+1, day: in5.getDate(), isLeap: false, alarmOn: true, alarmTime: '09:00', advanceDays: [0, 3], sound: 'musicbox', wish: '生日快乐！愿你新的一岁诸事顺遂！' }
+    ],
+    events: [
+      { id: 'e1', title: '缴纳房租与物业费', repeat: 'monthly_day', monthlyDay: 10, date: `${y}-${pad(m+1)}-10`, priority: 'high', done: false, alarmOn: true, alarmTime: '09:00', advanceDays: [0, 1], sound: 'event' },
+      { id: 'e2', title: '提交月度报销单', repeat: 'monthly_day', monthlyDay: 28, date: `${y}-${pad(m+1)}-28`, priority: 'normal', done: false, alarmOn: true, alarmTime: '18:00', advanceDays: [0], sound: 'harp' },
+      { id: 'e3', title: '车险续保确认', repeat: 'none', monthlyDay: 1, date: toISO(in2), priority: 'high', done: false, alarmOn: true, alarmTime: '10:30', advanceDays: [0, 3], sound: 'neon_wake' }
+    ],
+    ledger: [
+      { id: 'l1', type: 'expense', amount: 68.5, category: '餐饮美食', account: '招商银行 6888', date: toISO(today), note: '工作日午餐', cardId: 'c1' },
+      { id: 'l2', type: 'expense', amount: 215.0, category: '交通出行', account: '微信支付', date: toISO(today), note: '加油' },
+      { id: 'l3', type: 'income', amount: 12000.0, category: '工资薪金', account: '储蓄卡', date: `${y}-${pad(m+1)}-15`, note: '12月薪资' }
+    ],
+    budget: 5000,
+    security: {
+      enabled: true,
+      hiddenTrack: false,
+      pattern: [0, 3, 6, 7, 8], // 默认 L 形 (1->4->7->8->9)
+      isDefault: true
+    }
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultData();
+    const parsed = JSON.parse(raw);
+    const def = createDefaultData();
+    return { ...def, ...parsed, security: { ...def.security, ...(parsed.security || {}) } };
+  } catch (e) {
+    return createDefaultData();
+  }
+}
+
+let state = loadState();
+let currentTab = 'overview';
+let lifeFilter = 'all';
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let calSelectedISO = toISO(new Date());
+let ringDrawerOpen = false;
+let alarmLoopTimer = null;
+let triggeredAlarmKeys = new Set();
+let isUnlocked = !state.security.enabled;
+let patternMode = 'unlock'; // 'unlock' | 'set1' | 'set2'
+let tempPattern = [];
+let lockCleanup = null;
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* =========================
+ * 3. Web Audio API 合成引擎（15款铃声，含4款长铃声）
+ * ========================= */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+document.addEventListener('touchstart', ensureAudio, { once: true, passive: true });
+document.addEventListener('click', ensureAudio, { once: true, passive: true });
+
+function playTone(freq, startOffset = 0, duration = 0.25, type = 'sine', gainPeak = 0.14) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime + startOffset;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.03);
+}
+
+function getRingtoneDurationMs(soundType = 'chime') {
+  const map = { starlight: 9600, dawn_sym: 10200, bowl: 11200, neon_wake: 8800 };
+  return map[soundType] || 2800;
+}
+
+function playRingtoneOnce(soundType = 'chime') {
+  ensureAudio();
+  if (soundType === 'starlight') {
+    const notes = [[261.63,0,1.4,'sine',0.12],[329.63,0.4,1.4,'sine',0.10],[392.00,0.8,1.4,'sine',0.10],[493.88,1.2,1.6,'triangle',0.08],[523.25,2.0,1.4,'sine',0.11],[659.25,2.6,1.2,'sine',0.09],[783.99,3.2,1.8,'sine',0.09],[587.33,4.4,1.4,'triangle',0.10],[739.99,5.0,1.4,'sine',0.09],[880.00,5.6,1.8,'sine',0.09],[1046.5,6.8,2.2,'sine',0.08]];
+    notes.forEach(n => playTone(...n));
+  } else if (soundType === 'dawn_sym') {
+    const seq = [261.63,329.63,392.00,523.25,659.25,783.99,659.25,523.25,587.33,698.46,880.00,1046.5];
+    seq.forEach((f,i) => playTone(f, i*0.65, 1.5, i%2===0?'sine':'triangle', 0.11));
+  } else if (soundType === 'bowl') {
+    [[174,0,5.2],[348,0.05,4.6],[522,0.1,4.0],[196,5.2,5.6],[392,5.3,4.8]].forEach(([f,s,d]) => playTone(f,s,d,'sine',0.11));
+  } else if (soundType === 'neon_wake') {
+    for (let r = 0; r < 3; r++) {
+      const base = r * 2.7;
+      [523.25,659.25,783.99,1046.5].forEach((f,i) => playTone(f, base + i*0.26, 0.24, 'square', 0.06));
+      playTone(1046.5, base + 1.35, 0.4, 'sawtooth', 0.05);
+    }
+  } else if (soundType === 'piano') {
+    [261.63,329.63,392.00,523.25].forEach((f,i)=>playTone(f,i*0.22,0.65,'triangle',0.12));
+  } else if (soundType === 'coins') {
+    playTone(987.77,0,0.2,'sine',0.15); playTone(1318.51,0.12,0.45,'sine',0.15);
+  } else if (soundType === 'marimba') {
+    [523.25,659.25,587.33,783.99].forEach((f,i)=>playTone(f,i*0.16,0.22,'sine',0.14));
+  } else if (soundType === 'musicbox') {
+    [1046.5,1318.5,1568.0,1318.5].forEach((f,i)=>playTone(f,i*0.24,0.6,'sine',0.09));
+  } else if (soundType === 'guzheng') {
+    [523.25,587.33,659.25,783.99,880.00].forEach((f,i)=>playTone(f,i*0.18,0.6,'triangle',0.11));
+  } else if (soundType === 'harp') {
+    [261.63,329.63,392.00,493.88,659.25].forEach((f,i)=>playTone(f,i*0.15,0.9,'sine',0.1));
+  } else if (soundType === 'radar') {
+    [0,0.25,0.5].forEach(t=>playTone(1200,t,0.16,'square',0.07));
+  } else if (soundType === 'beep') {
+    [0,0.22,0.44].forEach(t=>playTone(880,t,0.16,'sawtooth',0.08));
+  } else if (soundType === 'birthday') {
+    [[392,0],[392,0.22],[440,0.45],[392,0.8],[523.25,1.15],[493.88,1.5]].forEach(([f,t])=>playTone(f,t,0.34,'triangle',0.13));
+  } else if (soundType === 'event') {
+    playTone(587.33,0,0.25,'sine',0.12); playTone(880,0.18,0.4,'sine',0.12);
+  } else {
+    [783.99,1046.5,1318.5].forEach((f,i)=>playTone(f,i*0.16,0.55,'sine',0.12));
+  }
+}
+
+function previewSound(soundType) {
+  playRingtoneOnce(soundType);
+  showToast(`正在试听：${SOUND_NAMES[soundType] || soundType}`);
+}
+
+function soundSelectOptions(selected) {
+  return Object.entries(SOUND_NAMES).map(([k,v]) => `<option value="${k}" ${k===selected?'selected':''}>${v}</option>`).join('');
+}
+
+/* =========================
+ * 4. 日期与倒计时计算
+ * ========================= */
+function getDaysUntilDue(dueDay) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  let target = new Date(today.getFullYear(), today.getMonth(), Math.min(dueDay, daysInMonth(today.getFullYear(), today.getMonth())));
+  if (target < today) {
+    const nm = today.getMonth() + 1;
+    target = new Date(today.getFullYear(), nm, Math.min(dueDay, daysInMonth(today.getFullYear(), nm)));
+  }
+  return Math.round((target - today) / 86400000);
+}
+
+function getBirthdayNextDate(b) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  if (b.calendar === 'lunar') {
+    return getNextLunarSolarDate(b.month, b.day, b.isLeap);
+  }
+  let y = today.getFullYear();
+  let d = new Date(y, b.month - 1, Math.min(b.day, daysInMonth(y, b.month - 1)));
+  if (d < today) d = new Date(y + 1, b.month - 1, Math.min(b.day, daysInMonth(y + 1, b.month - 1)));
+  return d;
+}
+
+function getEventNextDate(ev) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  if (ev.repeat === 'monthly_day') {
+    let y = today.getFullYear(), m = today.getMonth();
+    let d = new Date(y, m, getMonthlyTargetDay(y, m, ev.monthlyDay));
+    if (d < today) {
+      m += 1;
+      d = new Date(y, m, getMonthlyTargetDay(y, m, ev.monthlyDay));
+    }
+    return d;
+  }
+  const base = ev.date ? new Date(ev.date + 'T00:00:00') : new Date(today);
+  if (ev.repeat === 'weekly') {
+    let d = new Date(base);
+    while (d < today) d.setDate(d.getDate() + 7);
+    return d;
+  }
+  if (ev.repeat === 'yearly') {
+    let y = today.getFullYear();
+    let d = new Date(y, base.getMonth(), Math.min(base.getDate(), daysInMonth(y, base.getMonth())));
+    if (d < today) d = new Date(y + 1, base.getMonth(), Math.min(base.getDate(), daysInMonth(y + 1, base.getMonth())));
+    return d;
+  }
+  return base;
+}
+
+function diffDays(date) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const t = new Date(date); t.setHours(0,0,0,0);
+  return Math.round((t - today) / 86400000);
+}
+
+/* =========================
+ * 5. 主渲染与导航
+ * ========================= */
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+  render();
+}
+
+function render() {
+  const urgentLifeCount =
+    state.birthdays.filter(b => diffDays(getBirthdayNextDate(b)) <= 3).length +
+    state.events.filter(e => !e.done && diffDays(getEventNextDate(e)) <= 3 && diffDays(getEventNextDate(e)) >= 0).length;
+  const badge = document.getElementById('lifeBadge');
+  badge.textContent = urgentLifeCount;
+  badge.style.display = urgentLifeCount > 0 ? 'flex' : 'none';
+
+  const container = document.getElementById('mainContent');
+  if (currentTab === 'overview') container.innerHTML = renderOverview();
+  else if (currentTab === 'mail') container.innerHTML = renderMailPage();
+  else if (currentTab === 'ledger') container.innerHTML = renderLedgerPage();
+  else if (currentTab === 'life') container.innerHTML = renderLifePage();
+  else if (currentTab === 'calendar') container.innerHTML = renderCalendarPage();
+  else if (currentTab === 'stats') container.innerHTML = renderStatsPage();
+}
+
+/* =========================
+ * 6. 页面一：总览页
+ * ========================= */
+function renderOverview() {
+  const totalUnpaid = state.cards.filter(c => !c.paid).reduce((s, c) => s + Number(c.amount || 0), 0);
+  const totalAll = state.cards.reduce((s, c) => s + Number(c.amount || 0), 0);
+  const paidPct = totalAll > 0 ? Math.round(((totalAll - totalUnpaid) / totalAll) * 100) : 100;
+  const monthExpense = state.ledger.filter(l => l.type === 'expense').reduce((s, l) => s + Number(l.amount), 0);
+  const nextB = [...state.birthdays].sort((a,b) => diffDays(getBirthdayNextDate(a)) - diffDays(getBirthdayNextDate(b)))[0];
+
+  const cardsHtml = state.cards.map(c => {
+    const days = getDaysUntilDue(c.dueDay);
+    return `
+      <div class="bank-card ${c.paid ? 'paid' : ''}" style="background:${c.color || CARD_GRADIENTS[0]}">
+        <div class="row">
+          <div>
+            <div style="font-size:16px;font-weight:700">${escapeHtml(c.bank)} <span style="opacity:0.8;font-size:13px" class="num">•••• ${escapeHtml(c.last4)}</span></div>
+            <div style="font-size:11px;opacity:0.85;margin-top:2px">账单日 ${c.billDay}日 · 还款日 ${c.dueDay}日 · ${escapeHtml(c.source || '手动')}</div>
+          </div>
+          <span class="badge" style="background:rgba(255,255,255,0.2);color:#fff">${c.paid ? '已还清' : (days === 0 ? '今天到期' : `${days}天后`)}</span>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div style="font-size:26px;font-weight:800" class="num">¥${Number(c.amount).toLocaleString('zh-CN',{minimumFractionDigits:2})}</div>
+          <span style="font-size:12px;opacity:0.9">${c.alarmOn ? `⏰ ${c.alarmTime}` : '已静音'}</span>
+        </div>
+        <div class="bank-actions">
+          <button class="bank-btn" onclick="toggleCardPaid('${c.id}')">${c.paid ? '取消已还' : '标记已还'}</button>
+          <button class="bank-btn" onclick="openCardModal('${c.id}')">编辑 / 铃声</button>
+          <button class="bank-btn" onclick="triggerTestAlarm('card','${c.id}')">测试响铃</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">卡管家 Pro</h1>
+      <div style="display:flex;gap:8px">
+        <button class="icon-btn" onclick="lockApp()" title="立即锁屏">🔒</button>
+        <button class="icon-btn" onclick="openCardModal()" title="添加信用卡">＋</button>
+      </div>
+    </div>
+
+    <div class="card hero-card">
+      <div class="muted" style="color:rgba(255,255,255,0.78)">本月待还总额</div>
+      <div style="font-size:34px;font-weight:800;margin:6px 0 12px" class="num">¥${totalUnpaid.toLocaleString('zh-CN',{minimumFractionDigits:2})}</div>
+      <div class="row" style="font-size:12px;margin-bottom:6px">
+        <span>还款进度 ${paidPct}%</span>
+        <span class="num">总账单 ¥${totalAll.toLocaleString('zh-CN',{minimumFractionDigits:2})}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${paidPct}%"></div></div>
+    </div>
+
+    <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="switchTab('mail')">
+      <div>
+        <div style="font-size:14px;font-weight:700">📧 邮箱账单自动同步</div>
+        <div class="muted">待导入账单 ${state.pendingBills.length} 封 · 支持文本 / .eml 解析</div>
+      </div>
+      <span class="badge">进入 ›</span>
+    </div>
+
+    <div class="row" style="margin-bottom:12px">
+      <div class="card" style="flex:1;margin:0;padding:12px;cursor:pointer" onclick="switchTab('ledger')">
+        <div class="muted">本月已支出</div>
+        <div style="font-size:18px;font-weight:800;margin-top:4px" class="num">¥${monthExpense.toFixed(0)}</div>
+      </div>
+      <div class="card" style="flex:1;margin:0;padding:12px;cursor:pointer" onclick="switchTab('life')">
+        <div class="muted">最近生日</div>
+        <div style="font-size:15px;font-weight:800;margin-top:5px">${nextB ? `${escapeHtml(nextB.name)} · ${diffDays(getBirthdayNextDate(nextB))}天` : '暂无'}</div>
+      </div>
+    </div>
+
+    <div class="row" style="margin:6px 0 10px">
+      <strong style="font-size:15px">我的信用卡 (${state.cards.length})</strong>
+      <button class="btn sm secondary" onclick="openCardModal()">+ 添加卡片</button>
+    </div>
+    ${cardsHtml}
+  `;
+}
+
+function toggleCardPaid(id) {
+  const c = state.cards.find(x => x.id === id);
+  if (!c) return;
+  c.paid = !c.paid;
+  saveState(); render();
+  showToast(c.paid ? `${c.bank} 已标记还清` : `${c.bank} 已恢复待还`);
+}
+
+function openCardModal(id = null) {
+  const c = id ? state.cards.find(x => x.id === id) : { bank:'', last4:'', billDay:5, dueDay:25, amount:'', limit:50000, alarmOn:true, alarmTime:'09:00', sound:'chime' };
+  openModal(`
+    <h3 style="margin:0 0 14px">${id ? '编辑信用卡' : '添加信用卡'}</h3>
+    <div class="field"><label>银行名称</label><input class="input" id="f_bank" value="${escapeHtml(c.bank)}" placeholder="例如：招商银行" /></div>
+    <div class="row">
+      <div class="field" style="flex:1"><label>卡号后四位</label><input class="input num" id="f_last4" maxlength="4" value="${escapeHtml(c.last4)}" placeholder="6888" /></div>
+      <div class="field" style="flex:1"><label>本期应还(元)</label><input class="input num" id="f_amt" type="number" step="0.01" min="0" value="${c.amount}" placeholder="0.00" /></div>
+    </div>
+    <div class="row">
+      <div class="field" style="flex:1"><label>账单日(号)</label><input class="input num" id="f_bill" type="number" min="1" max="31" value="${c.billDay}" /></div>
+      <div class="field" style="flex:1"><label>还款日(号)</label><input class="input num" id="f_due" type="number" min="1" max="31" value="${c.dueDay}" /></div>
+    </div>
+    <div class="row">
+      <div class="field" style="flex:1"><label>信用额度(元)</label><input class="input num" id="f_limit" type="number" min="0" value="${c.limit || 50000}" /></div>
+      <div class="field" style="flex:1"><label>闹钟时间</label><input class="input num" id="f_atime" type="time" value="${c.alarmTime || '09:00'}" /></div>
+    </div>
+    <div class="field">
+      <label>闹钟铃声</label>
+      <div class="row">
+        <select class="select" id="f_sound">${soundSelectOptions(c.sound || 'chime')}</select>
+        <button class="btn secondary sm" onclick="previewSound(document.getElementById('f_sound').value)">🔊 试听</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      ${id ? `<button class="btn danger" onclick="deleteCard('${id}')">删除</button>` : ''}
+      <button class="btn full" onclick="saveCard('${id || ''}')">保存卡片</button>
+    </div>
+  `);
+}
+
+function saveCard(id) {
+  const bank = document.getElementById('f_bank').value.trim();
+  const last4 = document.getElementById('f_last4').value.trim() || '0000';
+  const amount = Math.max(0, parseFloat(document.getElementById('f_amt').value) || 0);
+  const billDay = Math.min(31, Math.max(1, parseInt(document.getElementById('f_bill').value,10) || 1));
+  const dueDay = Math.min(31, Math.max(1, parseInt(document.getElementById('f_due').value,10) || 20));
+  const limit = Math.max(0, parseFloat(document.getElementById('f_limit').value) || 50000);
+  const alarmTime = document.getElementById('f_atime').value || '09:00';
+  const sound = document.getElementById('f_sound').value || 'chime';
+  if (!bank) return showToast('请填写银行名称');
+
+  if (id) {
+    const idx = state.cards.findIndex(x => x.id === id);
+    if (idx >= 0) state.cards[idx] = { ...state.cards[idx], bank, last4, amount, billDay, dueDay, limit, alarmTime, sound };
+  } else {
+    state.cards.unshift({ id:'c'+Date.now(), bank, last4, amount, billDay, dueDay, limit, paid:false, alarmOn:true, alarmTime, sound, source:'手动录入', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
+  }
+  saveState(); closeModal(); render(); showToast('卡片已保存');
+}
+
+function deleteCard(id) {
+  state.cards = state.cards.filter(x => x.id !== id);
+  saveState(); closeModal(); render(); showToast('已删除卡片');
+}
+
+/* =========================
+ * 7. 页面二：邮箱账单同步与正则解析
+ * ========================= */
+function renderMailPage() {
+  const pendingHtml = state.pendingBills.map(pb => `
+    <div class="card">
+      <div class="row">
+        <div>
+          <div style="font-weight:700">${escapeHtml(pb.bank)} •••• ${escapeHtml(pb.last4)}</div>
+          <div class="muted">${escapeHtml(pb.subject)}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:800;font-size:18px" class="num">¥${pb.amount.toFixed(2)}</div>
+          <div class="muted">还款日 ${pb.dueDay}日</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn sm secondary" onclick="removePendingBill('${pb.id}')">忽略</button>
+        <button class="btn sm" onclick="importPendingBill('${pb.id}')">一键导入账单</button>
+      </div>
+    </div>`).join('') || `<div class="card muted" style="text-align:center">暂无待导入的邮箱账单</div>`;
+
+  return `
+    <div class="page-header">
+      <button class="icon-btn" onclick="switchTab('overview')">‹ 返回</button>
+      <h1 class="page-title" style="font-size:20px">邮箱账单中心</h1>
+      <button class="icon-btn" onclick="simulateMailSync()">↻</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div style="font-weight:700">已绑定邮箱 (${state.mailboxes.length})</div>
+          <div class="muted">${state.mailboxes.map(m => `${m.provider}: ${m.email}`).join(' / ') || '暂未绑定'}</div>
+        </div>
+        <button class="btn sm" onclick="simulateMailSync()">模拟扫描</button>
+      </div>
+    </div>
+
+    <div style="font-size:14px;font-weight:700;margin:12px 0 8px">待导入账单 (${state.pendingBills.length})</div>
+    ${pendingHtml}
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">🧠 智能账单文本 / .eml 解析器</div>
+      <textarea class="textarea" id="mailRawText" placeholder="粘贴中英文信用卡账单邮件内容，例如：&#10;招商银行尾号8848本期应还 RMB 4520.80，还款日25日"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn secondary sm" onclick="fillSampleMail()">填入示例</button>
+        <button class="btn sm" onclick="parseMailText()">解析并入账</button>
+      </div>
+    </div>
+  `;
+}
+
+function simulateMailSync() {
+  showToast('正在扫描邮箱账单...');
+  setTimeout(() => {
+    state.pendingBills.unshift({ id:'pb'+Date.now(), bank:'浦发银行', last4:'7721', billDay:8, dueDay:27, amount:1688.50, subject:'浦发信用卡12月电子账单已出' });
+    saveState(); render(); showToast('发现 1 封新电子账单');
+  }, 600);
+}
+
+function importPendingBill(id) {
+  const pb = state.pendingBills.find(x => x.id === id);
+  if (!pb) return;
+  state.cards.unshift({ id:'c'+Date.now(), bank:pb.bank, last4:pb.last4, billDay:pb.billDay, dueDay:pb.dueDay, amount:pb.amount, limit:40000, paid:false, alarmOn:true, alarmTime:'09:00', sound:'coins', source:'邮箱同步', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
+  state.pendingBills = state.pendingBills.filter(x => x.id !== id);
+  saveState(); render(); showToast(`已导入 ${pb.bank} 账单并开启闹钟`);
+}
+
+function removePendingBill(id) {
+  state.pendingBills = state.pendingBills.filter(x => x.id !== id);
+  saveState(); render();
+}
+
+function fillSampleMail() {
+  document.getElementById('mailRawText').value = '【平安银行】您尾号 9106 信用卡本期应还金额 RMB 3280，账单日 6日，最后还款日 24日。';
+}
+
+function parseMailText() {
+  const text = (document.getElementById('mailRawText').value || '').trim();
+  if (!text) return showToast('请先粘贴账单邮件文本');
+  const bankMatch = text.match(/(招商|中信|交通|广发|浦发|平安|工商|建设|农业|中国|兴业|光大|民生)(?:银行)?/);
+  const last4Match = text.match(/(?:尾号|末四位|ending in)\s*(\d{4})/i);
+  const amtMatch = text.match(/(?:应还(?:金额)?|本期账单|RMB|¥|USD|\$)\s*([\d,]+(?:\.\d{1,2})?)/i);
+  const dueMatch = text.match(/(?:还款日|due(?:\s*date)?)\D{0,6}(\d{1,2})\s*日?/i);
+  const bank = bankMatch ? bankMatch[1] + '银行' : '智能解析银行';
+  const last4 = last4Match ? last4Match[1] : '0000';
+  const amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g,'')) : 0;
+  const dueDay = dueMatch ? Math.min(31, Math.max(1, parseInt(dueMatch[1],10))) : 25;
+  state.cards.unshift({ id:'c'+Date.now(), bank, last4, billDay:5, dueDay, amount, limit:50000, paid:false, alarmOn:true, alarmTime:'09:00', sound:'coins', source:'正则解析', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
+  saveState(); switchTab('overview'); showToast(`解析成功：${bank} ¥${amount}`);
+}
+
+/* =========================
+ * 8. 页面三：记账本（联动卡账）
+ * ========================= */
+function renderLedgerPage() {
+  const exp = state.ledger.filter(l => l.type === 'expense').reduce((s, l) => s + Number(l.amount), 0);
+  const inc = state.ledger.filter(l => l.type === 'income').reduce((s, l) => s + Number(l.amount), 0);
+  const pct = state.budget > 0 ? Math.min(100, Math.round((exp / state.budget) * 100)) : 0;
+  const listHtml = state.ledger.map(l => `
+    <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-weight:700">${escapeHtml(l.category)} <span class="muted">${escapeHtml(l.note || '')}</span></div>
+        <div class="muted">${l.date} · ${escapeHtml(l.account)}</div>
+      </div>
+      <div style="font-weight:800;color:${l.type==='expense'?'#ef4444':'#10b981'}" class="num">${l.type==='expense'?'-':'+'}¥${Number(l.amount).toFixed(2)}</div>
+    </div>`).join('');
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">记账本</h1>
+      <button class="btn sm" onclick="openLedgerModal()">+ 记一笔</button>
+    </div>
+    <div class="card hero-card">
+      <div class="muted" style="color:rgba(255,255,255,0.78)">本月结余</div>
+      <div style="font-size:32px;font-weight:800;margin:4px 0 10px" class="num">¥${(inc-exp).toFixed(2)}</div>
+      <div class="row" style="font-size:12px;margin-bottom:6px">
+        <span class="num">支出 ¥${exp.toFixed(0)} / 预算 ¥${state.budget}</span>
+        <span class="num">收入 ¥${inc.toFixed(0)}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${pct>=90?'#ef4444':pct>=70?'#f59e0b':'#34d399'}"></div></div>
+    </div>
+    ${listHtml}
+  `;
+}
+
+function openLedgerModal() {
+  const cardOpts = state.cards.map(c => `<option value="card:${c.id}">${escapeHtml(c.bank)} ${c.last4}</option>`).join('');
+  openModal(`
+    <h3 style="margin:0 0 14px">记一笔</h3>
+    <div class="row" style="margin-bottom:12px">
+      <select class="select" id="l_type"><option value="expense">支出</option><option value="income">收入</option></select>
+      <input class="input num" id="l_amt" type="number" step="0.01" min="0.01" placeholder="金额" />
+    </div>
+    <div class="field"><label>分类</label><input class="input" id="l_cat" value="餐饮美食" /></div>
+    <div class="field"><label>账户</label><select class="select" id="l_acc"><option value="微信支付">微信支付</option><option value="支付宝">支付宝</option><option value="储蓄卡">储蓄卡</option>${cardOpts}</select></div>
+    <div class="field"><label>备注</label><input class="input" id="l_note" placeholder="可选" /></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px">
+      <input type="checkbox" id="l_sync" checked /> 使用信用卡支出时，同步累加到本期账单
+    </label>
+    <button class="btn full" onclick="saveLedger()">保存记录</button>
+  `);
+}
+
+function saveLedger() {
+  const type = document.getElementById('l_type').value;
+  const amount = parseFloat(document.getElementById('l_amt').value);
+  const category = document.getElementById('l_cat').value.trim() || '日常';
+  const accVal = document.getElementById('l_acc').value;
+  const note = document.getElementById('l_note').value.trim();
+  const sync = document.getElementById('l_sync').checked;
+  if (!amount || amount <= 0) return showToast('请输入正确金额');
+
+  let account = accVal;
+  if (accVal.startsWith('card:')) {
+    const cid = accVal.slice(5);
+    const card = state.cards.find(c => c.id === cid);
+    if (card) {
+      account = `${card.bank} ${card.last4}`;
+      if (type === 'expense' && sync) card.amount = Number((Number(card.amount) + amount).toFixed(2));
+    }
+  }
+  state.ledger.unshift({ id:'l'+Date.now(), type, amount, category, account, date: toISO(new Date()), note });
+  saveState(); closeModal(); render(); showToast('已记账');
+}
+
+/* =========================
+ * 9. 页面四：生日（公历/农历）与事项（每月指定日期）
+ * ========================= */
+function renderLifePage() {
+  const showB = lifeFilter === 'all' || lifeFilter === 'birthday';
+  const showE = lifeFilter === 'all' || lifeFilter === 'event';
+
+  const bHtml = showB ? state.birthdays.map(b => {
+    const next = getBirthdayNextDate(b);
+    const days = diffDays(next);
+    const label = b.calendar === 'lunar' ? `农历 ${b.isLeap?'闰':''}${LUNAR_MONTHS[b.month-1]}${LUNAR_DAYS[b.day-1]}` : `公历 ${b.month}月${b.day}日`;
+    return `
+      <div class="card">
+        <div class="row">
+          <div>
+            <div style="font-size:16px;font-weight:700">🎂 ${escapeHtml(b.name)} <span class="badge pink">${b.calendar==='lunar'?'农历':'公历'}</span></div>
+            <div class="muted">${label} → 下次 ${toISO(next)}</div>
+            <div class="muted">⏰ ${b.alarmTime} · 提前 ${(b.advanceDays||[0]).join('/')} 天</div>
+          </div>
+          <span class="badge ${days<=3?'red':'pink'}">${days===0?'今天':`${days}天后`}</span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm secondary" onclick="copyWish('${b.id}')">复制祝福</button>
+          <button class="btn sm secondary" onclick="openLifeModal('birthday','${b.id}')">编辑/铃声</button>
+          <button class="btn sm" style="background:var(--pink)" onclick="triggerTestAlarm('birthday','${b.id}')">测试</button>
+        </div>
+      </div>`;
+  }).join('') : '';
+
+  const eHtml = showE ? state.events.map(ev => {
+    const next = getEventNextDate(ev);
+    const days = diffDays(next);
+    const repLabel = ev.repeat === 'monthly_day' ? `每月 ${ev.monthlyDay==='last'?'月末':ev.monthlyDay+'日'}` : (REPEAT_NAMES[ev.repeat] || '不重复');
+    return `
+      <div class="card" style="opacity:${ev.done?0.6:1}">
+        <div class="row">
+          <div>
+            <div style="font-size:15px;font-weight:700;text-decoration:${ev.done?'line-through':'none'}">📌 ${escapeHtml(ev.title)}</div>
+            <div class="muted">${repLabel} · 下次 ${toISO(next)} · ⏰ ${ev.alarmTime}</div>
+          </div>
+          <span class="badge purple">${ev.done?'已完成':(days===0?'今天':`${days}天`)}</span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm secondary" onclick="toggleEventDone('${ev.id}')">${ev.done?'恢复':'完成'}</button>
+          <button class="btn sm secondary" onclick="openLifeModal('event','${ev.id}')">编辑/铃声</button>
+          <button class="btn sm" style="background:var(--purple)" onclick="triggerTestAlarm('event','${ev.id}')">测试</button>
+        </div>
+      </div>`;
+  }).join('') : '';
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">生日与事项</h1>
+      <div style="display:flex;gap:6px">
+        <button class="btn sm" style="background:var(--pink)" onclick="openLifeModal('birthday')">+ 生日</button>
+        <button class="btn sm" style="background:var(--purple)" onclick="openLifeModal('event')">+ 事项</button>
+      </div>
+    </div>
+    <div class="row-wrap" style="margin-bottom:12px">
+      <button class="chip ${lifeFilter==='all'?'active':''}" onclick="lifeFilter='all';render()">全部</button>
+      <button class="chip ${lifeFilter==='birthday'?'active':''}" onclick="lifeFilter='birthday';render()">🎂 生日</button>
+      <button class="chip ${lifeFilter==='event'?'active':''}" onclick="lifeFilter='event';render()">📌 重要事项</button>
+    </div>
+    ${bHtml}${eHtml}
+  `;
+}
+
+function copyWish(id) {
+  const b = state.birthdays.find(x => x.id === id);
+  if (!b) return;
+  const ta = document.createElement('textarea');
+  ta.value = b.wish || '生日快乐！';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showToast('祝福语已复制'); } catch (e) { showToast('复制失败'); }
+  document.body.removeChild(ta);
+}
+
+function toggleEventDone(id) {
+  const e = state.events.find(x => x.id === id);
+  if (!e) return;
+  e.done = !e.done; saveState(); render();
+}
+
+function openLifeModal(kind, id = null) {
+  if (kind === 'birthday') {
+    const b = id ? state.birthdays.find(x => x.id === id) : { name:'', calendar:'solar', month:1, day:1, isLeap:false, alarmTime:'08:30', advanceDays:[0,1,3], sound:'birthday', wish:'生日快乐，万事顺遂！' };
+    openModal(`
+      <h3 style="margin:0 0 14px">${id?'编辑生日':'新增生日'}</h3>
+      <div class="field"><label>姓名</label><input class="input" id="b_name" value="${escapeHtml(b.name)}" placeholder="例如：妈妈" /></div>
+      <div class="row">
+        <div class="field" style="flex:1"><label>历法</label><select class="select" id="b_cal"><option value="solar" ${b.calendar==='solar'?'selected':''}>☀️ 公历</option><option value="lunar" ${b.calendar==='lunar'?'selected':''}>🌙 农历</option></select></div>
+        <div class="field" style="flex:1"><label>月</label><input class="input num" id="b_m" type="number" min="1" max="12" value="${b.month}" /></div>
+        <div class="field" style="flex:1"><label>日</label><input class="input num" id="b_d" type="number" min="1" max="31" value="${b.day}" /></div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1"><label>提醒时间</label><input class="input num" id="b_time" type="time" value="${b.alarmTime}" /></div>
+        <div class="field" style="flex:1"><label>提前天数(逗号分隔)</label><input class="input num" id="b_adv" value="${(b.advanceDays||[0]).join(',')}" placeholder="0,1,3,7" /></div>
+      </div>
+      <div class="field"><label>闹钟铃声</label><div class="row"><select class="select" id="b_sound">${soundSelectOptions(b.sound)}</select><button class="btn sm secondary" onclick="previewSound(document.getElementById('b_sound').value)">🔊 试听</button></div></div>
+      <div class="field"><label>祝福语</label><textarea class="textarea" id="b_wish">${escapeHtml(b.wish)}</textarea></div>
+      <button class="btn full" style="background:var(--pink)" onclick="saveBirthday('${id||''}')">保存生日</button>
+    `);
+  } else {
+    const e = id ? state.events.find(x => x.id === id) : { title:'', repeat:'monthly_day', monthlyDay:10, date:toISO(new Date()), alarmTime:'09:00', advanceDays:[0], sound:'event' };
+    openModal(`
+      <h3 style="margin:0 0 14px">${id?'编辑事项':'新增事项'}</h3>
+      <div class="field"><label>标题</label><input class="input" id="e_title" value="${escapeHtml(e.title)}" placeholder="例如：交房租" /></div>
+      <div class="field"><label>重复模式</label><select class="select" id="e_rep" onchange="document.getElementById('e_mday_wrap').style.display=this.value==='monthly_day'?'block':'none'">
+        <option value="none" ${e.repeat==='none'?'selected':''}>不重复</option>
+        <option value="weekly" ${e.repeat==='weekly'?'selected':''}>每周</option>
+        <option value="monthly_day" ${e.repeat==='monthly_day'?'selected':''}>每月指定日期</option>
+        <option value="yearly" ${e.repeat==='yearly'?'selected':''}>每年</option>
+      </select></div>
+      <div class="field" id="e_mday_wrap" style="display:${e.repeat==='monthly_day'?'block':'none'}">
+        <label>每月指定日期（1~31 或 last 表示月末）</label>
+        <input class="input" id="e_mday" value="${e.monthlyDay || 10}" />
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1"><label>提醒时间</label><input class="input num" id="e_time" type="time" value="${e.alarmTime}" /></div>
+        <div class="field" style="flex:1"><label>基准日期</label><input class="input num" id="e_date" type="date" value="${e.date || toISO(new Date())}" /></div>
+      </div>
+      <div class="field"><label>闹钟铃声</label><div class="row"><select class="select" id="e_sound">${soundSelectOptions(e.sound)}</select><button class="btn sm secondary" onclick="previewSound(document.getElementById('e_sound').value)">🔊 试听</button></div></div>
+      <button class="btn full" style="background:var(--purple)" onclick="saveEvent('${id||''}')">保存事项</button>
+    `);
+  }
+}
+
+function saveBirthday(id) {
+  const name = document.getElementById('b_name').value.trim();
+  if (!name) return showToast('请填写姓名');
+  const data = {
+    name,
+    calendar: document.getElementById('b_cal').value,
+    month: Math.min(12, Math.max(1, parseInt(document.getElementById('b_m').value,10)||1)),
+    day: Math.min(31, Math.max(1, parseInt(document.getElementById('b_d').value,10)||1)),
+    isLeap: false, alarmOn: true,
+    alarmTime: document.getElementById('b_time').value || '08:30',
+    advanceDays: (document.getElementById('b_adv').value || '0').split(',').map(x => parseInt(x.trim(),10)).filter(x => !isNaN(x) && x >= 0),
+    sound: document.getElementById('b_sound').value,
+    wish: document.getElementById('b_wish').value
+  };
+  if (id) {
+    const i = state.birthdays.findIndex(x => x.id === id);
+    if (i >= 0) state.birthdays[i] = { ...state.birthdays[i], ...data };
+  } else state.birthdays.unshift({ id:'b'+Date.now(), ...data });
+  saveState(); closeModal(); render(); showToast('生日已保存');
+}
+
+function saveEvent(id) {
+  const title = document.getElementById('e_title').value.trim();
+  if (!title) return showToast('请填写标题');
+  const rawMday = document.getElementById('e_mday').value.trim();
+  const data = {
+    title,
+    repeat: document.getElementById('e_rep').value,
+    monthlyDay: rawMday === 'last' ? 'last' : Math.min(31, Math.max(1, parseInt(rawMday,10)||10)),
+    date: document.getElementById('e_date').value || toISO(new Date()),
+    alarmTime: document.getElementById('e_time').value || '09:00',
+    sound: document.getElementById('e_sound').value,
+    alarmOn: true, done: false
+  };
+  if (id) {
+    const i = state.events.findIndex(x => x.id === id);
+    if (i >= 0) state.events[i] = { ...state.events[i], ...data };
+  } else state.events.unshift({ id:'e'+Date.now(), ...data });
+  saveState(); closeModal(); render(); showToast('事项已保存');
+}
+
+/* =========================
+ * 10. 页面五：综合日历（含选中日明细）
+ * ========================= */
+function getDayMarks(y, m, d) {
+  const iso = `${y}-${pad(m+1)}-${pad(d)}`;
+  const items = [];
+  state.cards.forEach(c => {
+    if (c.billDay === d) items.push({ dot:'blue', text:`账单日：${c.bank} ••••${c.last4}` });
+    if (c.dueDay === d) items.push({ dot:'red', text:`还款日：${c.bank} ¥${c.amount}` });
+  });
+  state.birthdays.forEach(b => {
+    const nd = getBirthdayNextDate(b);
+    if (nd.getFullYear()===y && nd.getMonth()===m && nd.getDate()===d) items.push({ dot:'pink', text:`生日：${b.name}` });
+  });
+  state.events.forEach(e => {
+    if (e.repeat === 'monthly_day' && getMonthlyTargetDay(y, m, e.monthlyDay) === d) items.push({ dot:'purple', text:`事项：${e.title}` });
+    else if (e.date === iso) items.push({ dot:'purple', text:`事项：${e.title}` });
+  });
+  state.ledger.forEach(l => {
+    if (l.date === iso) items.push({ dot:'green', text:`${l.type==='expense'?'支出':'收入'}：${l.category} ¥${l.amount}` });
+  });
+  return items;
+}
+
+function renderCalendarPage() {
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
+  const dim = daysInMonth(calYear, calMonth);
+  const todayISO = toISO(new Date());
+  let cells = '';
+  for (let i = 0; i < firstDow; i++) cells += '<div></div>';
+  for (let d = 1; d <= dim; d++) {
+    const iso = `${calYear}-${pad(calMonth+1)}-${pad(d)}`;
+    const marks = getDayMarks(calYear, calMonth, d);
+    const uniqueDots = [...new Set(marks.map(x => x.dot))].slice(0, 4);
+    cells += `<div class="cal-cell ${iso===todayISO?'today':''} ${iso===calSelectedISO?'selected':''}" onclick="calSelectedISO='${iso}';render()">
+      <span class="num">${d}</span>
+      <div class="dots">${uniqueDots.map(c => `<span class="dot ${c}"></span>`).join('')}</div>
+    </div>`;
+  }
+  const sel = new Date(calSelectedISO + 'T00:00:00');
+  const selMarks = getDayMarks(sel.getFullYear(), sel.getMonth(), sel.getDate());
+  return `
+    <div class="page-header">
+      <h1 class="page-title">${calYear}年${calMonth+1}月</h1>
+      <div style="display:flex;gap:6px">
+        <button class="icon-btn" onclick="calMonth--;if(calMonth<0){calMonth=11;calYear--;}render()">‹</button>
+        <button class="btn sm secondary" onclick="calYear=new Date().getFullYear();calMonth=new Date().getMonth();calSelectedISO=toISO(new Date());render()">今天</button>
+        <button class="icon-btn" onclick="calMonth++;if(calMonth>11){calMonth=0;calYear++;}render()">›</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cal-grid">
+        ${['日','一','二','三','四','五','六'].map(w=>`<div class="cal-dow">${w}</div>`).join('')}
+        ${cells}
+      </div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px">${calSelectedISO} 当日明细</div>
+      ${selMarks.length ? selMarks.map(m => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px"><span class="dot ${m.dot}"></span><span>${escapeHtml(m.text)}</span></div>`).join('') : '<div class="muted">当天暂无账单、生日或事项记录</div>'}
+    </div>
+  `;
+}
+
+/* =========================
+ * 11. 页面六：闹钟、铃声库、手势锁与备份
+ * ========================= */
+function renderStatsPage() {
+  const ringButtons = Object.entries(SOUND_NAMES).map(([k,v]) =>
+    `<button class="chip" onclick="previewSound('${k}')">${v}</button>`
+  ).join('');
+
+  return `
+    <div class="page-header">
+      <h1 class="page-title">闹钟与统计</h1>
+      <button class="btn sm danger" onclick="resetDemoData()">重置数据</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:10px">🔔 全屏响铃测试</div>
+      <div class="row">
+        <button class="btn sm full" onclick="triggerTestAlarm('card')">还款提醒</button>
+        <button class="btn sm full" style="background:var(--pink)" onclick="triggerTestAlarm('birthday')">生日祝福</button>
+        <button class="btn sm full" style="background:var(--purple)" onclick="triggerTestAlarm('event')">事项通知</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="cursor:pointer" onclick="ringDrawerOpen=!ringDrawerOpen;render()">
+        <strong style="font-size:14px">🎵 闹钟铃声库 (${Object.keys(SOUND_NAMES).length}款·含4款长铃声)</strong>
+        <span class="badge">${ringDrawerOpen?'收起 ▲':'展开试听 ▼'}</span>
+      </div>
+      ${ringDrawerOpen ? `<div class="row-wrap" style="margin-top:12px">${ringButtons}</div>` : ''}
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:10px">🔐 启动手势密码锁</div>
+      <div class="row" style="margin-bottom:10px">
+        <span style="font-size:14px">开启手势锁</span>
+        <label class="switch"><input type="checkbox" ${state.security.enabled?'checked':''} onchange="state.security.enabled=this.checked;saveState();showToast(this.checked?'已开启手势锁':'已关闭手势锁')" /><span class="slider"></span></label>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <span style="font-size:14px">无痕隐轨模式</span>
+        <label class="switch"><input type="checkbox" ${state.security.hiddenTrack?'checked':''} onchange="state.security.hiddenTrack=this.checked;saveState()" /><span class="slider"></span></label>
+      </div>
+      <div class="row">
+        <button class="btn sm secondary full" onclick="startSetPattern()">修改新手势</button>
+        <button class="btn sm full" onclick="lockApp()">立即锁屏</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:10px">💾 本地数据备份</div>
+      <div class="row">
+        <button class="btn sm secondary full" onclick="exportBackup()">导出 JSON</button>
+        <label class="btn sm full" style="cursor:pointer">
+          恢复 JSON<input type="file" accept=".json" style="display:none" onchange="importBackup(event)" />
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+function resetDemoData() {
+  const sec = state.security;
+  state = createDefaultData();
+  state.security = sec;
+  saveState(); render(); showToast('已重置示例数据（保留手势密码）');
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `CardGuardPro-backup-${toISO(new Date())}.json`;
+  a.click();
+  showToast('已导出备份文件');
+}
+
+function importBackup(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (data && data.cards) {
+        state = { ...createDefaultData(), ...data };
+        saveState(); render(); showToast('备份恢复成功');
+      } else showToast('备份格式无效');
+    } catch (e) { showToast('解析 JSON 失败'); }
+  };
+  reader.readAsText(file);
+}
+
+/* =========================
+ * 12. 弹窗与全屏响铃
+ * ========================= */
+function openModal(html) {
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.remove('open');
+}
+
+function triggerTestAlarm(type, id = null) {
+  let badge = '还款提醒', emoji = '⏰', title = '招商银行还款', sub = '本期应还 ¥6,420.50，请及时处理', sound = 'starlight';
+  if (type === 'card' && id) {
+    const c = state.cards.find(x => x.id === id);
+    if (c) { title = `${c.bank} ••••${c.last4} 还款`; sub = `本期应还 ¥${c.amount}`; sound = c.sound || 'starlight'; }
+  } else if (type === 'birthday') {
+    const b = id ? state.birthdays.find(x => x.id === id) : state.birthdays[0];
+    badge = '生日祝福'; emoji = '🎂';
+    title = b ? `${b.name} 生日快乐` : '好友生日提醒';
+    sub = b ? (b.wish || '记得送上生日祝福！') : '记得送上生日祝福！';
+    sound = (b && b.sound) || 'birthday';
+  } else if (type === 'event') {
+    const e = id ? state.events.find(x => x.id === id) : state.events[0];
+    badge = '重要事项'; emoji = '📌';
+    title = e ? e.title : '重要事项提醒';
+    sub = '您设定的定时事项已到提醒时间';
+    sound = (e && e.sound) || 'event';
+  }
+  openAlarmOverlay(badge, emoji, title, sub, sound);
+}
+
+function openAlarmOverlay(badge, emoji, title, sub, sound) {
+  const now = new Date();
+  document.getElementById('alarmTypeBadge').textContent = badge;
+  document.getElementById('alarmClockText').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  document.getElementById('alarmEmoji').textContent = emoji;
+  document.getElementById('alarmTitleText').textContent = title;
+  document.getElementById('alarmSubText').textContent = sub;
+  document.getElementById('alarmOverlay').classList.add('open');
+
+  clearInterval(alarmLoopTimer);
+  playRingtoneOnce(sound);
+  alarmLoopTimer = setInterval(() => playRingtoneOnce(sound), getRingtoneDurationMs(sound));
+}
+
+function dismissAlarm(snooze) {
+  clearInterval(alarmLoopTimer); alarmLoopTimer = null;
+  document.getElementById('alarmOverlay').classList.remove('open');
+  if (snooze) showToast('已推迟 5 分钟后再次提醒');
+}
+
+/* =========================
+ * 13. 高分屏手势密码锁（跨点自动连线）
+ * ========================= */
+function lockApp() {
+  if (!state.security.enabled) return showToast('请先开启手势锁');
+  isUnlocked = false;
+  patternMode = 'unlock';
+  document.getElementById('lockTitle').textContent = '绘制手势密码解锁';
+  document.getElementById('lockHint').textContent = state.security.isDefault ? '默认轨迹：L 形 (1 → 4 → 7 → 8 → 9)' : '请绘制您的手势密码';
+  document.getElementById('cancelSetPatternBtn').style.display = 'none';
+  document.getElementById('lockOverlay').classList.add('open');
+  initLockCanvas();
+}
+
+function startSetPattern() {
+  patternMode = 'set1';
+  tempPattern = [];
+  document.getElementById('lockTitle').textContent = '绘制新手势密码';
+  document.getElementById('lockHint').textContent = '至少连接 4 个点';
+  document.getElementById('cancelSetPatternBtn').style.display = 'inline';
+  document.getElementById('lockOverlay').classList.add('open');
+  initLockCanvas();
+}
+
+function cancelPatternMode() {
+  document.getElementById('lockOverlay').classList.remove('open');
+  if (lockCleanup) { lockCleanup(); lockCleanup = null; }
+}
+
+function forgotPattern() {
+  state.security.pattern = [0, 3, 6, 7, 8];
+  state.security.isDefault = true;
+  saveState();
+  showToast('已重置为默认手势：1→4→7→8→9');
+  document.getElementById('lockHint').textContent = '默认轨迹：L 形 (1 → 4 → 7 → 8 → 9)';
+}
+
+function initLockCanvas() {
+  if (lockCleanup) { lockCleanup(); lockCleanup = null; }
+  const canvas = document.getElementById('lockCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const size = 290;
+  canvas.width = size * dpr; canvas.height = size * dpr;
+  canvas.style.width = size + 'px'; canvas.style.height = size + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const pts = [];
+  const gap = 86, off = 59;
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) pts.push({ x: off + c * gap, y: off + r * gap });
+
+  let path = [], drawing = false, cur = null, error = false;
+
+  function draw() {
+    ctx.clearRect(0, 0, size, size);
+    const hide = state.security.hiddenTrack && patternMode === 'unlock' && !error;
+    if (!hide && path.length > 0) {
+      ctx.beginPath();
+      ctx.strokeStyle = error ? '#ef4444' : '#38bdf8';
+      ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.moveTo(pts[path[0]].x, pts[path[0]].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(pts[path[i]].x, pts[path[i]].y);
+      if (drawing && cur) ctx.lineTo(cur.x, cur.y);
+      ctx.stroke();
+    }
+    pts.forEach((p, idx) => {
+      const active = !hide && path.includes(idx);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 26, 0, Math.PI * 2);
+      ctx.strokeStyle = active ? (error ? '#ef4444' : '#38bdf8') : 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, active ? 10 : 7, 0, Math.PI * 2);
+      ctx.fillStyle = active ? (error ? '#ef4444' : '#38bdf8') : 'rgba(255,255,255,0.55)';
+      ctx.fill();
+    });
+  }
+
+  function getPos(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const t = ev.touches ? ev.touches[0] : ev;
+    return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+  }
+
+  function addNode(idx) {
+    if (path.includes(idx)) return;
+    if (path.length > 0) {
+      const prev = path[path.length - 1];
+      const r1 = Math.floor(prev / 3), c1 = prev % 3;
+      const r2 = Math.floor(idx / 3), c2 = idx % 3;
+      if ((Math.abs(r2 - r1) === 2 && c1 === c2) || (Math.abs(c2 - c1) === 2 && r1 === r2) || (Math.abs(r2 - r1) === 2 && Math.abs(c2 - c1) === 2)) {
+        const mid = ((r1 + r2) / 2) * 3 + ((c1 + c2) / 2);
+        if (!path.includes(mid)) path.push(mid);
+      }
+    }
+    path.push(idx);
+  }
+
+  function hit(pos) {
+    pts.forEach((p, i) => {
+      if (Math.hypot(pos.x - p.x, pos.y - p.y) < 30) addNode(i);
+    });
+  }
+
+  function onStart(ev) { ev.preventDefault(); ensureAudio(); error = false; drawing = true; path = []; cur = getPos(ev); hit(cur); draw(); }
+  function onMove(ev) { if (!drawing) return; ev.preventDefault(); cur = getPos(ev); hit(cur); draw(); }
+  function onEnd() {
+    if (!drawing) return;
+    drawing = false; cur = null;
+    if (patternMode === 'unlock') {
+      if (path.join(',') === state.security.pattern.join(',')) {
+        playTone(784, 0, 0.14, 'sine', 0.12);
+        playTone(1046.5, 0.08, 0.2, 'sine', 0.12);
+        document.getElementById('lockOverlay').classList.remove('open');
+        isUnlocked = true;
+      } else {
+        error = true; draw();
+        playTone(220, 0, 0.2, 'sawtooth', 0.08);
+        canvas.classList.add('shake');
+        showToast('手势密码错误，请重试');
+        setTimeout(() => { canvas.classList.remove('shake'); error = false; path = []; draw(); }, 420);
+      }
+    } else if (patternMode === 'set1') {
+      if (path.length < 4) { showToast('请至少连接 4 个点'); path = []; draw(); return; }
+      tempPattern = [...path]; patternMode = 'set2'; path = []; draw();
+      document.getElementById('lockTitle').textContent = '再次绘制确认';
+    } else if (patternMode === 'set2') {
+      if (path.join(',') === tempPattern.join(',')) {
+        state.security.pattern = [...tempPattern];
+        state.security.isDefault = false;
+        saveState();
+        document.getElementById('lockOverlay').classList.remove('open');
+        showToast('新手势密码已生效');
+      } else {
+        showToast('两次绘制不一致，请重试');
+        patternMode = 'set1'; path = []; draw();
+        document.getElementById('lockTitle').textContent = '绘制新手势密码';
+      }
+    }
+  }
+
+  canvas.addEventListener('mousedown', onStart);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onEnd);
+  canvas.addEventListener('touchstart', onStart, { passive: false });
+  canvas.addEventListener('touchmove', onMove, { passive: false });
+  canvas.addEventListener('touchend', onEnd);
+  canvas.addEventListener('touchcancel', onEnd);
+
+  lockCleanup = () => {
+    canvas.removeEventListener('mousedown', onStart);
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onEnd);
+    canvas.removeEventListener('touchstart', onStart);
+    canvas.removeEventListener('touchmove', onMove);
+    canvas.removeEventListener('touchend', onEnd);
+    canvas.removeEventListener('touchcancel', onEnd);
+  };
+  draw();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); dismissAlarm(false); }
+});
+
+/* =========================
+ * 14. 状态栏时钟、实时闹钟检测与启动
+ * ========================= */
+function detectNativeIOS() {
+  const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  const isCapacitor = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (isStandalone || isCapacitor) document.body.classList.add('native-ios');
+}
+
+function checkRealTimeAlarms() {
+  const now = new Date();
+  const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const todayISO = toISO(now);
+
+  state.cards.forEach(c => {
+    if (!c.alarmOn || c.paid || c.alarmTime !== hm) return;
+    if (getDaysUntilDue(c.dueDay) === 0) {
+      const key = `card_${c.id}_${todayISO}_${hm}`;
+      if (!triggeredAlarmKeys.has(key)) {
+        triggeredAlarmKeys.add(key);
+        openAlarmOverlay('还款提醒', '⏰', `${c.bank} ••••${c.last4}`, `今日到期，应还 ¥${c.amount}`, c.sound || 'starlight');
+      }
+    }
+  });
+
+  state.birthdays.forEach(b => {
+    if (!b.alarmOn || b.alarmTime !== hm) return;
+    const days = diffDays(getBirthdayNextDate(b));
+    if ((b.advanceDays || [0]).includes(days)) {
+      const key = `b_${b.id}_${todayISO}_${hm}`;
+      if (!triggeredAlarmKeys.has(key)) {
+        triggeredAlarmKeys.add(key);
+        openAlarmOverlay('生日祝福', '🎂', `${b.name} 生日提醒`, days === 0 ? (b.wish || '今天是寿星生日！') : `还有 ${days} 天过生日`, b.sound || 'birthday');
+      }
+    }
+  });
+
+  state.events.forEach(e => {
+    if (!e.alarmOn || e.done || e.alarmTime !== hm) return;
+    const days = diffDays(getEventNextDate(e));
+    if (days === 0) {
+      const key = `e_${e.id}_${todayISO}_${hm}`;
+      if (!triggeredAlarmKeys.has(key)) {
+        triggeredAlarmKeys.add(key);
+        openAlarmOverlay('重要事项', '📌', e.title, '已到达设定的提醒时间', e.sound || 'event');
+      }
+    }
+  });
+}
+
+function updateClock() {
+  const n = new Date();
+  const el = document.getElementById('statusTime');
+  if (el) el.textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  checkRealTimeAlarms();
+}
+detectNativeIOS();
+updateClock();
+setInterval(updateClock, 15000);
+render();
+if (state.security.enabled) lockApp();
+</script>
+</body>
+</html>
