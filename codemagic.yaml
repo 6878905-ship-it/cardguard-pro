@@ -1,0 +1,41 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build Unsigned iOS IPA (iPhone 14 Pro Max · iOS 16.5)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      node: 20
+      xcode: latest
+    scripts:
+      - name: Prepare Web Assets & Capacitor iOS Project
+        script: |
+          mkdir -p www
+          cp credit_card_alarm_app.html www/index.html
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npx cap init "卡管家Pro" "com.cardguard.pro" --web-dir www
+          npx cap add ios
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 卡管家Pro" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" ios/App/App/Info.plist || true
+          npx cap sync ios
+
+      - name: Build Unsigned App & Package IPA
+        script: |
+          cd ios/App
+          xcodebuild clean -workspace App.xcworkspace -scheme App -configuration Release || true
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build
+          rm -rf Payload ../../CardGuardPro-unsigned.ipa
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r ../../CardGuardPro-unsigned.ipa Payload
+          ls -lh ../../CardGuardPro-unsigned.ipa
+    artifacts:
+      - CardGuardPro-unsigned.ipa
