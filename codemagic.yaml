@@ -12,14 +12,15 @@ workflows:
           mkdir -p www
           cp credit_card_alarm_app.html www/index.html
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/local-notifications@6 @capgo/capacitor-native-biometric@6
           npx cap init "卡管家Pro" "com.cardguard.pro" --web-dir www
-          npx cap add ios
+          npx cap add ios || true
           # 适配 iOS 15.0+ 部署目标，避免 CocoaPods 版本冲突
           sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/g" ios/App/Podfile || true
-          # 适配 iOS 16.5 灵动岛与全屏状态栏
+          # 适配 iOS 16.5 灵动岛、全屏状态栏与 Face ID 面容识别权限说明
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 卡管家Pro" ios/App/App/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" ios/App/App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 使用面容 ID 快速安全地解锁卡管家 Pro" ios/App/App/Info.plist || true
           npx cap sync ios
 
       - name: Build Unsigned App & Package IPA
