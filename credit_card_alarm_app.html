@@ -521,7 +521,7 @@
         </div>
         <div id="lockPinHeader" style="display:none;margin-top:6px">
           <div style="font-size:21px;font-weight:600;letter-spacing:0.2px" id="lockTitle">输入密码</div>
-          <div style="font-size:13px;color:rgba(255,255,255,0.72);margin-top:5px" id="lockHint">默认备用密码：0000</div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.72);margin-top:5px" id="lockHint">请输入 4 位数字密码</div>
         </div>
       </div>
 
@@ -1717,13 +1717,12 @@ function saveEvent(id) {
     date: document.getElementById('e_date').value || toISO(new Date()),
     alarmTime: document.getElementById('e_time').value || '09:00',
     sound: document.getElementById('e_sound').value,
-    alarmOn: document.getElementById('e_alarmOn').checked,
-    done: false
+    alarmOn: document.getElementById('e_alarmOn').checked
   };
   if (id) {
     const i = state.events.findIndex(x => x.id === id);
     if (i >= 0) state.events[i] = { ...state.events[i], ...data };
-  } else state.events.unshift({ id:'e'+Date.now(), ...data });
+  } else state.events.unshift({ id:'e'+Date.now(), done: false, ...data });
   saveState(); closeModal(); render(); showToast('事项已保存');
 }
 
@@ -1877,7 +1876,7 @@ function renderSettingsPage() {
 
     <div class="card">
       <div style="font-weight:700;margin-bottom:6px">📲 iOS 后台推送与锁屏响铃</div>
-      <div class="muted" style="margin-bottom:10px">将所有还款、生日、事项写入 iOS 系统通知队列，退出后台也能准时推送响铃</div>
+      <div class="muted" style="margin-bottom:10px">已内置 12 秒原生闹钟铃声，退出后台也能准时推送响铃（请确认手机未开启侧面静音键，且系统设置已允许通知声音）</div>
       <div class="row">
         <button class="btn sm full" onclick="syncNativeAlarms(true)">同步后台通知</button>
         <button class="btn sm secondary full" onclick="testBackgroundNotification()">5秒后后台测试</button>
@@ -1990,6 +1989,7 @@ function importBackup(ev) {
         saveState(); render(); showToast('备份恢复成功');
       } else showToast('备份格式无效');
     } catch (e) { showToast('解析 JSON 失败'); }
+    ev.target.value = '';
   };
   reader.readAsText(file);
 }
@@ -2041,7 +2041,7 @@ function switchLockView(view) {
     updatePinDots();
     if (pinMode === 'unlock') {
       document.getElementById('lockTitle').textContent = '输入密码';
-      document.getElementById('lockHint').textContent = state.security.isDefaultPin ? '默认备用密码：0000' : '请输入 4 位备用密码';
+      document.getElementById('lockHint').textContent = '请输入 4 位数字密码';
     }
   }
 }
@@ -2052,7 +2052,7 @@ async function authenticateWithFaceID() {
   const plugin = getNativeBiometricPlugin();
   if (!plugin) {
     if (orb) orb.classList.remove('scanning');
-    showToast('当前为浏览器预览环境，请使用备用密码 (默认 0000)');
+    showToast('当前为浏览器预览环境，请使用数字密码解锁');
     switchLockView('pin');
     return;
   }
@@ -2085,6 +2085,8 @@ function unlockSuccess() {
   playTone(1046.5, 0.08, 0.18, 'sine', 0.12);
   document.getElementById('lockOverlay').classList.remove('open');
   isUnlocked = true;
+  // 解锁后再同步 iOS 后台通知，避免与 Face ID 系统弹窗冲突
+  setTimeout(() => syncNativeAlarms(false), 400);
 }
 
 function startSetPin() {
@@ -2220,7 +2222,7 @@ async function syncNativeAlarms(manual = false) {
             title: adv === 0 ? `⏰ 今日还款：${c.bank}` : `⏰ 明日还款提醒：${c.bank}`,
             body: `尾号 ${c.last4} 本期应还 ¥${Number(c.amount).toFixed(2)}，请及时还款避免逾期`,
             schedule: { at: fireAt, allowWhileIdle: true },
-            sound: 'default'
+            sound: 'alarm_ring.wav'
           });
         }
       });
@@ -2239,7 +2241,7 @@ async function syncNativeAlarms(manual = false) {
             title: adv === 0 ? `🎂 ${b.name} 今天过生日！` : `🎂 ${b.name} 还有 ${adv} 天过生日`,
             body: b.wish || '记得送上生日祝福！',
             schedule: { at: fireAt, allowWhileIdle: true },
-            sound: 'default'
+            sound: 'alarm_ring.wav'
           });
         }
       });
@@ -2256,7 +2258,7 @@ async function syncNativeAlarms(manual = false) {
           title: `📌 事项提醒：${e.title}`,
           body: '您设定的重要事项已到提醒时间',
           schedule: { at: fireAt, allowWhileIdle: true },
-          sound: 'default'
+          sound: 'alarm_ring.wav'
         });
       }
     });
@@ -2291,7 +2293,7 @@ async function testBackgroundNotification() {
         title: '⏰ 卡管家 Pro 后台推送测试',
         body: '恭喜！退出后台也能正常收到推送与响铃提醒',
         schedule: { at: fireAt, allowWhileIdle: true },
-        sound: 'default'
+        sound: 'alarm_ring.wav'
       }]
     });
     showToast('已预约 5 秒后推送，现在可立刻上滑退回桌面测试！');
@@ -2365,7 +2367,7 @@ function dismissAlarm(snooze) {
           title: `⏰ 稍后提醒：${ctx.title}`,
           body: ctx.sub,
           schedule: { at: new Date(Date.now() + 5 * 60 * 1000), allowWhileIdle: true },
-          sound: 'default'
+          sound: 'alarm_ring.wav'
         }]
       }).catch(() => {});
     }
@@ -2452,8 +2454,11 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 render();
-syncNativeAlarms(false);
-if (state.security.enabled) lockApp();
+if (state.security.enabled) {
+  lockApp();
+} else {
+  syncNativeAlarms(false);
+}
 </script>
 </body>
 </html>
