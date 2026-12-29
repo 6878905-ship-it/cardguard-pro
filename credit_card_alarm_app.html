@@ -30,6 +30,11 @@
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    button, .cal-cell, .icon-btn, .chip, .pin-key, .faceid-orb { touch-action: manipulation; }
+    body, button, .card, .bank-card, .nav-item, .cal-cell, .lock-overlay {
+      -webkit-user-select: none; user-select: none;
+    }
+    input, textarea, select { -webkit-user-select: text; user-select: text; }
     html, body {
       margin: 0; padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
@@ -65,6 +70,8 @@
     body.native-ios .home-indicator { display: none !important; }
     body.native-ios .top-blur { height: var(--safe-top); }
     body.native-ios .main-content { padding-top: calc(var(--safe-top) + 12px); }
+    body.native-ios .toast { top: calc(var(--safe-top) + 14px); }
+    body.native-ios .lock-overlay { padding-top: calc(var(--safe-top) + 20px); }
 
     /* 灵动岛与顶部状态栏毛玻璃遮罩 */
     .top-blur {
@@ -183,7 +190,7 @@
       backdrop-filter: saturate(180%) blur(24px);
       -webkit-backdrop-filter: saturate(180%) blur(24px);
       border-top: 1px solid rgba(226,232,240,0.85);
-      display: grid; grid-template-columns: repeat(5, 1fr);
+      display: grid; grid-template-columns: repeat(4, 1fr);
       z-index: 30;
     }
     .nav-item {
@@ -250,158 +257,318 @@
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
     .cal-dow { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 0; }
     .cal-cell {
-      aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+      min-height: 56px; padding: 4px 2px; border-radius: 12px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; cursor: pointer;
       font-size: 14px; font-weight: 600; border: 1px solid transparent;
     }
+    .cal-lunar { font-size: 10px; font-weight: 500; color: var(--muted); line-height: 1.1; }
+    .cal-lunar.first-day { color: var(--primary); font-weight: 700; }
     .cal-cell.today { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; }
     .cal-cell.selected { background: var(--primary); color: #fff; }
-    .dots { display: flex; gap: 2px; height: 5px; }
-    .dot { width: 5px; height: 5px; border-radius: 50%; }
-    .dot.blue { background: #2563eb; }
-    .dot.red { background: #ef4444; }
-    .dot.pink { background: #ec4899; }
-    .dot.purple { background: #8b5cf6; }
-    .dot.green { background: #10b981; }
+    .cal-cell.selected .cal-lunar { color: rgba(255,255,255,0.85); }
+    .dots { display: flex; gap: 3px; height: 5px; align-items: center; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
+    .dot.blue { background: var(--primary); }
+    .dot.red { background: var(--danger); }
+    .dot.pink { background: var(--pink); }
+    .dot.purple { background: var(--purple); }
+    .dot.green { background: var(--success); }
     .cal-cell.selected .dot { background: #fff; }
+    .cal-legend {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+      font-size: 11px; color: var(--muted);
+    }
+    .cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
 
-    /* 弹窗 Sheet */
+    /* 页面切换轻微入场动画 */
+    .page-enter { animation: fadeIn 0.18s ease; }
+
+    /* 底部弹出 Modal（iOS 原生 Sheet 质感） */
     .modal-backdrop {
-      position: absolute; inset: 0; background: rgba(15,23,42,0.45);
-      backdrop-filter: blur(4px); z-index: 60;
-      display: none; align-items: flex-end; justify-content: center;
+      position: absolute; inset: 0; background: rgba(15,23,42,0.48);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      z-index: 50; display: none; align-items: flex-end; justify-content: center;
     }
-    .modal-backdrop.open { display: flex; }
+    .modal-backdrop.open { display: flex; animation: fadeIn 0.18s ease; }
     .modal-sheet {
-      width: 100%; max-height: 88%; background: var(--surface);
-      border-radius: 26px 26px 0 0; padding: 10px 18px calc(var(--safe-bottom) + 20px);
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
-      animation: slideUp 0.24s cubic-bezier(.22,1,.36,1);
+      width: 100%; max-height: 86%; overflow-y: auto;
+      background: var(--surface); border-radius: 26px 26px 0 0;
+      padding: 12px 18px calc(var(--safe-bottom) + 22px);
+      box-shadow: 0 -12px 32px rgba(0,0,0,0.22);
+      animation: sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      -webkit-overflow-scrolling: touch;
     }
-    .sheet-grabber { width: 40px; height: 5px; border-radius: 999px; background: #cbd5e1; margin: 0 auto 12px; }
-    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .modal-sheet::before {
+      content: ""; display: block; width: 38px; height: 4px;
+      border-radius: 999px; background: #cbd5e1; margin: 0 auto 14px;
+    }
+    .modal-sheet::-webkit-scrollbar { display: none; }
 
-    /* 全屏脉冲闹钟层：层级高于手势锁，支持锁屏直接响铃 */
+    /* 全屏闹钟响铃层 */
     .alarm-overlay {
-      position: absolute; inset: 0; z-index: 75;
-      background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+      position: absolute; inset: 0; z-index: 60;
+      background: radial-gradient(circle at 50% 25%, #1e3a8a 0%, #090d16 80%);
       color: #fff; display: none; flex-direction: column;
       align-items: center; justify-content: space-between;
-      padding: calc(var(--safe-top) + 72px) 28px calc(var(--safe-bottom) + 46px);
+      padding: calc(var(--safe-top) + 46px) 24px calc(var(--safe-bottom) + 34px);
       text-align: center;
     }
-    .alarm-overlay.open { display: flex; }
-    .alarm-ring {
-      width: 132px; height: 132px; border-radius: 50%;
-      background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center;
-      font-size: 56px; position: relative;
-      animation: pulseRing 1.5s infinite;
-    }
-    @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(96,165,250,0.6); }
-      70% { box-shadow: 0 0 0 32px rgba(96,165,250,0); }
-      100% { box-shadow: 0 0 0 0 rgba(96,165,250,0); }
+    .alarm-overlay.open { display: flex; animation: fadeIn 0.22s ease; }
+    .alarm-ring-circle {
+      width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(56,189,248,0.18); border: 2px solid rgba(56,189,248,0.55);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 52px; animation: pulseRing 1.4s infinite;
     }
 
-    /* 手势密码锁屏层 */
+    /* 面容 ID / 数字密码开屏锁层（iOS 16 原生风格） */
     .lock-overlay {
       position: absolute; inset: 0; z-index: 70;
-      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      background:
+        radial-gradient(circle at 20% 18%, rgba(56, 189, 248, 0.28) 0%, transparent 48%),
+        radial-gradient(circle at 82% 76%, rgba(99, 102, 241, 0.30) 0%, transparent 52%),
+        linear-gradient(180deg, rgba(10, 15, 30, 0.94) 0%, rgba(15, 23, 42, 0.97) 100%);
+      backdrop-filter: blur(36px) saturate(180%);
+      -webkit-backdrop-filter: blur(36px) saturate(180%);
       color: #fff; display: none; flex-direction: column;
       align-items: center; justify-content: space-between;
-      padding: calc(var(--safe-top) + 64px) 24px calc(var(--safe-bottom) + 34px);
+      padding: calc(var(--safe-top) + 46px) 24px calc(var(--safe-bottom) + 28px);
+      overflow-y: auto;
+      animation: fadeIn 0.22s ease;
     }
     .lock-overlay.open { display: flex; }
-    .lock-canvas { touch-action: none; width: 290px; height: 290px; display: block; }
+    .ios-lock-top {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      width: 100%;
+    }
+    .ios-padlock {
+      width: 28px; height: 28px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.92);
+    }
+    .ios-lock-date {
+      font-size: 15px; font-weight: 500; color: rgba(255,255,255,0.82);
+      letter-spacing: 0.2px; margin-bottom: 2px;
+    }
+    .ios-lock-time {
+      font-size: 68px; font-weight: 700; line-height: 1.04;
+      letter-spacing: -2px; color: #fff;
+      text-shadow: 0 4px 24px rgba(0,0,0,0.28);
+    }
+    .ios-lock-app-pill {
+      margin-top: 10px; padding: 4px 12px; border-radius: 999px;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.16);
+      font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.88);
+      letter-spacing: 0.4px;
+    }
+    .faceid-card {
+      width: 168px; padding: 24px 18px 20px; border-radius: 28px;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      cursor: pointer; box-shadow: 0 18px 44px rgba(0,0,0,0.32);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .faceid-card:active { transform: scale(0.95); background: rgba(255,255,255,0.17); }
+    .faceid-orb {
+      width: 68px; height: 68px; border-radius: 20px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1.5px solid rgba(56, 189, 248, 0.48);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .faceid-orb.scanning { animation: pulseRing 1.4s infinite; border-color: #38bdf8; }
+    .faceid-card-label {
+      font-size: 14px; font-weight: 600; color: rgba(255,255,255,0.92);
+    }
+    .pin-dots { display: flex; gap: 20px; justify-content: center; margin: 16px 0 30px; }
+    .pin-dot {
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.78);
+      background: transparent; transition: all 0.14s ease;
+    }
+    .pin-dot.filled { background: #fff; border-color: #fff; transform: scale(1.08); }
+    .pin-pad {
+      display: grid; grid-template-columns: repeat(3, 76px);
+      gap: 15px 24px; justify-content: center;
+    }
+    .pin-key {
+      width: 76px; height: 76px; border-radius: 50%;
+      border: none;
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      color: #fff; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      line-height: 1; transition: background 0.12s ease, transform 0.1s ease;
+    }
+    .pin-key .k-num { font-size: 31px; font-weight: 400; letter-spacing: -0.5px; }
+    .pin-key .k-abc {
+      font-size: 9px; font-weight: 700; letter-spacing: 1.4px;
+      color: rgba(255,255,255,0.72); margin-top: 3px;
+    }
+    .pin-key:active { background: rgba(255,255,255,0.42); transform: scale(0.96); }
+    .pin-key.fn {
+      background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none;
+      font-size: 15px; font-weight: 500; color: rgba(255,255,255,0.9);
+    }
+    .pin-key.fn:active { background: rgba(255,255,255,0.12); }
+    .ios-lock-bottom {
+      width: 100%; display: flex; justify-content: center; align-items: center;
+      gap: 20px; min-height: 40px;
+    }
+    .ios-lock-pill-btn {
+      padding: 10px 22px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.12);
+      color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .ios-lock-pill-btn:active { background: rgba(255,255,255,0.24); transform: scale(0.97); }
     .shake { animation: shake 0.35s ease; }
+
+    /* Toast 轻提示 */
+    .toast {
+      position: absolute; top: calc(var(--safe-top) + 56px); left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      background: rgba(15,23,42,0.92); color: #fff;
+      padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      z-index: 90; opacity: 0; pointer-events: none; transition: 0.22s;
+      max-width: 88%; text-align: center; box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
     @keyframes shake {
       0%,100% { transform: translateX(0); }
       20%,60% { transform: translateX(-8px); }
       40%,80% { transform: translateX(8px); }
     }
-
-    /* 灵动岛风格胶囊 Toast（置于最顶层） */
-    .toast {
-      position: absolute; top: calc(var(--safe-top) + 12px); left: 50%;
-      transform: translate(-50%, -80px); opacity: 0;
-      background: rgba(15,23,42,0.95); color: #fff;
-      padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
-      z-index: 90; pointer-events: none; transition: all 0.28s cubic-bezier(.22,1,.36,1);
-      white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
-      box-shadow: 0 10px 26px rgba(0,0,0,0.3);
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(56,189,248,0.48); }
+      70% { box-shadow: 0 0 0 22px rgba(56,189,248,0); }
+      100% { box-shadow: 0 0 0 0 rgba(56,189,248,0); }
     }
-    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(36px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
   </style>
 </head>
 <body>
 <div class="stage">
-  <div class="phone" id="phone">
+  <div class="phone">
     <div class="top-blur"></div>
     <div class="dynamic-island"></div>
 
     <div class="status-bar">
-      <span id="statusTime" class="num">22:43</span>
-      <span class="status-icons">5G <span>100%</span> 🔋</span>
+      <span id="statusTime" class="num">09:41</span>
+      <div class="status-icons"><span>5G</span><span>📶</span><span>🔋100%</span></div>
     </div>
 
-    <div class="main-content" id="mainContent"></div>
+    <main class="main-content" id="mainContent"></main>
 
-    <nav class="bottom-nav" id="bottomNav">
-      <button class="nav-item active" data-tab="overview" onclick="switchTab('overview')">
-        <span class="ico">🏠</span><span>总览</span>
-      </button>
-      <button class="nav-item" data-tab="ledger" onclick="switchTab('ledger')">
-        <span class="ico">💰</span><span>记账本</span>
-      </button>
-      <button class="nav-item" data-tab="life" onclick="switchTab('life')">
-        <span class="ico">🎂</span><span>生日事项</span>
-        <span class="nav-badge" id="lifeBadge" style="display:none">0</span>
-      </button>
-      <button class="nav-item" data-tab="calendar" onclick="switchTab('calendar')">
-        <span class="ico">📅</span><span>日历</span>
-      </button>
-      <button class="nav-item" data-tab="stats" onclick="switchTab('stats')">
-        <span class="ico">⏰</span><span>闹钟统计</span>
-      </button>
+    <!-- 底部 4 栏精简导航 -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="overview" onclick="switchTab('overview')"><span class="ico">💳</span><span>总览</span></button>
+      <button class="nav-item" data-tab="ledger" onclick="switchTab('ledger')"><span class="ico">📒</span><span>记账本</span></button>
+      <button class="nav-item" data-tab="life" onclick="switchTab('life')"><span class="ico">🎂</span><span>生日事项</span><span class="nav-badge" id="lifeBadge" style="display:none">0</span></button>
+      <button class="nav-item" data-tab="calendar" onclick="switchTab('calendar')"><span class="ico">📅</span><span>日历</span></button>
     </nav>
     <div class="home-indicator"></div>
 
-    <!-- 通用底部弹窗 -->
-    <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
-      <div class="modal-sheet">
-        <div class="sheet-grabber"></div>
-        <div id="modalBody"></div>
-      </div>
+    <!-- 底部弹窗容器 -->
+    <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal-sheet" id="modalSheet"></div>
     </div>
 
-    <!-- 全屏脉冲闹钟提醒 -->
+    <!-- 全屏闹钟响铃层 -->
     <div class="alarm-overlay" id="alarmOverlay">
       <div>
-        <div class="badge" style="background:rgba(255,255,255,0.18);color:#fff" id="alarmTypeBadge">还款提醒</div>
-        <div style="font-size:44px;font-weight:800;margin-top:12px" class="num" id="alarmClockText">09:00</div>
+        <span class="badge" id="alarmTypeBadge" style="background:rgba(255,255,255,0.18);color:#fff;font-size:13px;padding:6px 14px">还款提醒</span>
+        <div style="font-size:56px;font-weight:800;margin-top:12px" class="num" id="alarmClockText">09:00</div>
       </div>
-      <div class="alarm-ring" id="alarmEmoji">⏰</div>
-      <div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:16px">
+        <div class="alarm-ring-circle" id="alarmEmoji">⏰</div>
         <div style="font-size:22px;font-weight:800" id="alarmTitleText">招商银行还款</div>
-        <div style="font-size:14px;opacity:0.82;margin-top:8px;line-height:1.5" id="alarmSubText">请及时处理以免产生利息</div>
+        <div style="font-size:14px;opacity:0.85;max-width:280px" id="alarmSubText">本期应还 ¥6,420.50，请及时处理</div>
       </div>
       <div style="width:100%;display:flex;gap:12px">
         <button class="btn secondary full" onclick="dismissAlarm(true)">稍后 5 分钟</button>
-        <button class="btn full" style="background:#10b981" onclick="dismissAlarm(false)">知道了</button>
+        <button class="btn full" style="background:#ef4444" onclick="dismissAlarm(false)">关闭闹钟</button>
       </div>
     </div>
 
-    <!-- 启动手势密码锁屏层 -->
+    <!-- 启动面容 ID / 备用密码锁屏层（iOS 16 原生风格） -->
     <div class="lock-overlay" id="lockOverlay">
-      <div style="text-align:center">
-        <div style="font-size:40px;margin-bottom:8px">🔐</div>
-        <div style="font-size:22px;font-weight:800" id="lockTitle">绘制手势密码解锁</div>
-        <div style="font-size:13px;opacity:0.75;margin-top:6px" id="lockHint">默认轨迹：L 形 (1 → 4 → 7 → 8 → 9)</div>
+      <div class="ios-lock-top">
+        <div class="ios-padlock" aria-hidden="true">
+          <svg width="20" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="3"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+        <div id="lockClockWrap">
+          <div class="ios-lock-date" id="lockDateText">12月28日 星期一</div>
+          <div class="ios-lock-time num" id="lockBigTime">20:27</div>
+          <div class="ios-lock-app-pill">卡管家 Pro · 隐私保护中</div>
+        </div>
+        <div id="lockPinHeader" style="display:none;margin-top:6px">
+          <div style="font-size:21px;font-weight:600;letter-spacing:0.2px" id="lockTitle">输入密码</div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.72);margin-top:5px" id="lockHint">默认备用密码：0000</div>
+        </div>
       </div>
-      <canvas class="lock-canvas" id="lockCanvas"></canvas>
-      <div style="width:100%;display:flex;justify-content:center;gap:18px;font-size:13px;opacity:0.8">
-        <span style="cursor:pointer" onclick="forgotPattern()">忘记手势密码？</span>
-        <span style="cursor:pointer;display:none" id="cancelSetPatternBtn" onclick="cancelPatternMode()">取消设置</span>
+
+      <!-- Face ID 主视图 -->
+      <div id="faceIdView" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%">
+        <div class="faceid-card" onclick="authenticateWithFaceID()">
+          <div class="faceid-orb" id="faceIdOrb">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 3H5a2 2 0 0 0-2 2v2"/>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+              <path d="M3 17v2a2 2 0 0 0 2 2h2"/>
+              <path d="M9 9v1.6"/>
+              <path d="M15 9v1.6"/>
+              <path d="M12 9v3.4a1 1 0 0 1-1 1h-.5"/>
+              <path d="M8.5 16a4.8 4.8 0 0 0 7 0"/>
+            </svg>
+          </div>
+          <div class="faceid-card-label">面容 ID</div>
+        </div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.62)">轻点上方卡片验证面容解锁</div>
+      </div>
+
+      <!-- iOS 圆形毛玻璃 4 位数字密码视图 -->
+      <div id="pinView" style="display:none;width:100%;text-align:center">
+        <div class="pin-dots" id="pinDots">
+          <span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span><span class="pin-dot"></span>
+        </div>
+        <div class="pin-pad">
+          <button class="pin-key" onclick="inputPin('1')"><span class="k-num num">1</span><span class="k-abc">&nbsp;</span></button>
+          <button class="pin-key" onclick="inputPin('2')"><span class="k-num num">2</span><span class="k-abc">ABC</span></button>
+          <button class="pin-key" onclick="inputPin('3')"><span class="k-num num">3</span><span class="k-abc">DEF</span></button>
+          <button class="pin-key" onclick="inputPin('4')"><span class="k-num num">4</span><span class="k-abc">GHI</span></button>
+          <button class="pin-key" onclick="inputPin('5')"><span class="k-num num">5</span><span class="k-abc">JKL</span></button>
+          <button class="pin-key" onclick="inputPin('6')"><span class="k-num num">6</span><span class="k-abc">MNO</span></button>
+          <button class="pin-key" onclick="inputPin('7')"><span class="k-num num">7</span><span class="k-abc">PQRS</span></button>
+          <button class="pin-key" onclick="inputPin('8')"><span class="k-num num">8</span><span class="k-abc">TUV</span></button>
+          <button class="pin-key" onclick="inputPin('9')"><span class="k-num num">9</span><span class="k-abc">WXYZ</span></button>
+          <button class="pin-key fn" id="pinLeftFn" onclick="switchLockView('faceid')">面容 ID</button>
+          <button class="pin-key" onclick="inputPin('0')"><span class="k-num num">0</span></button>
+          <button class="pin-key fn" onclick="backspacePin()">删除</button>
+        </div>
+      </div>
+
+      <div class="ios-lock-bottom">
+        <button class="ios-lock-pill-btn" id="togglePinBtn" onclick="switchLockView('pin')">使用数字密码</button>
+        <button class="ios-lock-pill-btn" style="display:none" id="cancelSetPinBtn" onclick="cancelPinSetMode()">取消</button>
       </div>
     </div>
 
@@ -411,26 +578,29 @@
 
 <script>
 /* =========================
- * 1. 常量、铃声库与农历工具
+ * 1. 常量、苹果经典铃声库与农历工具
  * ========================= */
 const STORAGE_KEY = 'cardguard_pro_v4_data';
 
 const SOUND_NAMES = {
-  chime: '🎐 清脆风铃',
-  piano: '🎹 柔和钢琴',
-  coins: '🪙 金币叮当',
-  marimba: '🪘 轻快马林巴',
-  musicbox: '🎼 梦幻八音盒',
-  guzheng: '🪕 古风五声',
-  harp: '✨ 晨光竖琴',
-  radar: '📡 经典雷达',
-  beep: '🚨 紧急蜂鸣',
-  birthday: '🎂 生日旋律',
-  event: '📌 事项提示',
-  starlight: '🌌 星河长歌(长)',
-  dawn_sym: '🌅 晨曦交响(长)',
-  bowl: '🪷 禅意颂钵(长)',
-  neon_wake: '⚡ 霓虹唤醒(长)'
+  radar: '雷达（默认）',
+  waves: '波浪',
+  reflection: '倒影',
+  beacon: '灯塔',
+  apex: '顶峰',
+  radiate: '辐射',
+  seaside: '海边',
+  playtime: '欢乐时光',
+  slow_rise: '缓慢上升',
+  presto: '急板',
+  sencha: '煎茶',
+  opening: '开场',
+  ripples: '流水',
+  night_owl: '猫头鹰',
+  stargaze: '凝望星空',
+  summit: '山顶',
+  hillside: '山涧',
+  twinkle: '闪烁'
 };
 
 const REPEAT_NAMES = {
@@ -492,6 +662,21 @@ function getNextLunarSolarDate(lMonth, lDay, isLeap = false) {
   return today;
 }
 
+function getLunarDayLabel(date) {
+  const info = getLunarInfo(date);
+  if (info.day === 1) {
+    return `${info.isLeap ? '闰' : ''}${LUNAR_MONTHS[info.month - 1] || (info.month + '月')}`;
+  }
+  return LUNAR_DAYS[info.day - 1] || `${info.day}日`;
+}
+
+function getLunarFullLabel(date) {
+  const info = getLunarInfo(date);
+  const m = LUNAR_MONTHS[info.month - 1] || `${info.month}月`;
+  const d = LUNAR_DAYS[info.day - 1] || `${info.day}日`;
+  return `农历 ${info.isLeap ? '闰' : ''}${m}${d}`;
+}
+
 /* =========================
  * 2. 默认数据与持久化
  * ========================= */
@@ -514,9 +699,9 @@ function createDefaultData() {
   const in5 = new Date(today.getTime() + 5 * 86400000);
   return {
     cards: [
-      { id: 'c1', bank: '招商银行', last4: '6888', billDay: 5, dueDay: Math.min(28, today.getDate() + 2), amount: 6420.50, limit: 50000, paid: false, alarmOn: true, alarmTime: '09:00', sound: 'starlight', source: '邮箱同步', color: CARD_GRADIENTS[0] },
-      { id: 'c2', bank: '中信银行', last4: '3219', billDay: 12, dueDay: 28, amount: 3180.00, limit: 40000, paid: false, alarmOn: true, alarmTime: '08:30', sound: 'coins', source: '手动录入', color: CARD_GRADIENTS[1] },
-      { id: 'c3', bank: '交通银行', last4: '9042', billDay: 1, dueDay: 20, amount: 1850.00, limit: 30000, paid: true, alarmOn: true, alarmTime: '10:00', sound: 'dawn_sym', source: '邮箱同步', color: CARD_GRADIENTS[2] }
+      { id: 'c1', bank: '招商银行', last4: '6888', billDay: 5, dueDay: Math.min(28, today.getDate() + 2), amount: 6420.50, limit: 50000, paid: false, alarmOn: true, alarmTime: '09:00', sound: 'radar', source: '邮箱同步', color: CARD_GRADIENTS[0] },
+      { id: 'c2', bank: '中信银行', last4: '3219', billDay: 12, dueDay: 28, amount: 3180.00, limit: 40000, paid: false, alarmOn: true, alarmTime: '08:30', sound: 'opening', source: '手动录入', color: CARD_GRADIENTS[1] },
+      { id: 'c3', bank: '交通银行', last4: '9042', billDay: 1, dueDay: 20, amount: 1850.00, limit: 30000, paid: true, alarmOn: true, alarmTime: '10:00', sound: 'reflection', source: '邮箱同步', color: CARD_GRADIENTS[2] }
     ],
     mailboxes: [
       { id: 'm1', email: '6878905@gmail.com', provider: 'Gmail', mode: 'OAuth', lastSync: '刚刚' }
@@ -525,25 +710,25 @@ function createDefaultData() {
       { id: 'pb1', bank: '广发银行', last4: '5512', billDay: 15, dueDay: 5, amount: 2299.00, subject: '广发信用卡2026年12月电子对账单' }
     ],
     birthdays: [
-      { id: 'b1', name: '妈妈', calendar: 'lunar', month: 11, day: 25, isLeap: false, alarmOn: true, alarmTime: '08:30', advanceDays: [0, 1, 3], sound: 'birthday', wish: '祝妈妈生日快乐，健康平安，笑口常开！' },
-      { id: 'b2', name: '林晨', calendar: 'solar', month: in5.getMonth()+1, day: in5.getDate(), isLeap: false, alarmOn: true, alarmTime: '09:00', advanceDays: [0, 3], sound: 'musicbox', wish: '生日快乐！愿你新的一岁诸事顺遂！' }
+      { id: 'b1', name: '妈妈', calendar: 'lunar', month: 11, day: 25, isLeap: false, alarmOn: true, alarmTime: '08:30', advanceDays: [0, 1, 3], sound: 'playtime', wish: '祝妈妈生日快乐，健康平安，笑口常开！' },
+      { id: 'b2', name: '林晨', calendar: 'solar', month: in5.getMonth()+1, day: in5.getDate(), isLeap: false, alarmOn: true, alarmTime: '09:00', advanceDays: [0, 3], sound: 'twinkle', wish: '生日快乐！愿你新的一岁诸事顺遂！' }
     ],
     events: [
-      { id: 'e1', title: '缴纳房租与物业费', repeat: 'monthly_day', monthlyDay: 10, date: `${y}-${pad(m+1)}-10`, priority: 'high', done: false, alarmOn: true, alarmTime: '09:00', advanceDays: [0, 1], sound: 'event' },
-      { id: 'e2', title: '提交月度报销单', repeat: 'monthly_day', monthlyDay: 28, date: `${y}-${pad(m+1)}-28`, priority: 'normal', done: false, alarmOn: true, alarmTime: '18:00', advanceDays: [0], sound: 'harp' },
-      { id: 'e3', title: '车险续保确认', repeat: 'none', monthlyDay: 1, date: toISO(in2), priority: 'high', done: false, alarmOn: true, alarmTime: '10:30', advanceDays: [0, 3], sound: 'neon_wake' }
+      { id: 'e1', title: '缴纳房租与物业费', repeat: 'monthly_day', monthlyDay: 10, date: `${y}-${pad(m+1)}-10`, priority: 'high', done: false, alarmOn: true, alarmTime: '09:00', advanceDays: [0, 1], sound: 'beacon' },
+      { id: 'e2', title: '提交月度报销单', repeat: 'monthly_day', monthlyDay: 28, date: `${y}-${pad(m+1)}-28`, priority: 'normal', done: false, alarmOn: true, alarmTime: '18:00', advanceDays: [0], sound: 'sencha' },
+      { id: 'e3', title: '车险续保确认', repeat: 'none', monthlyDay: 1, date: toISO(in2), priority: 'high', done: false, alarmOn: true, alarmTime: '10:30', advanceDays: [0, 3], sound: 'apex' }
     ],
     ledger: [
-      { id: 'l1', type: 'expense', amount: 68.5, category: '餐饮美食', account: '招商银行 6888', date: toISO(today), note: '工作日午餐', cardId: 'c1' },
-      { id: 'l2', type: 'expense', amount: 215.0, category: '交通出行', account: '微信支付', date: toISO(today), note: '加油' },
-      { id: 'l3', type: 'income', amount: 12000.0, category: '工资薪金', account: '储蓄卡', date: `${y}-${pad(m+1)}-15`, note: '12月薪资' }
+      { id: 'l1', type: 'expense', amount: 68.5, category: '餐饮美食', account: '招商银行 6888', date: toISO(today), note: '工作日午餐', cardId: 'c1', syncedToCard: false },
+      { id: 'l2', type: 'expense', amount: 215.0, category: '交通出行', account: '微信支付', date: toISO(today), note: '加油', cardId: null, syncedToCard: false },
+      { id: 'l3', type: 'income', amount: 12000.0, category: '工资薪金', account: '储蓄卡', date: `${y}-${pad(m+1)}-15`, note: '12月薪资', cardId: null, syncedToCard: false }
     ],
     budget: 5000,
     security: {
       enabled: true,
-      hiddenTrack: false,
-      pattern: [0, 3, 6, 7, 8], // 默认 L 形 (1->4->7->8->9)
-      isDefault: true
+      useFaceId: true,
+      pin: '0000',
+      isDefaultPin: true
     }
   };
 }
@@ -562,20 +747,26 @@ function loadState() {
 
 let state = loadState();
 let currentTab = 'overview';
+let lastMainTab = 'overview';
 let lifeFilter = 'all';
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 let calSelectedISO = toISO(new Date());
 let ringDrawerOpen = false;
 let alarmLoopTimer = null;
+let snoozeTimer = null;
+let lastAlarmContext = null;
 let triggeredAlarmKeys = new Set();
 let isUnlocked = !state.security.enabled;
-let patternMode = 'unlock'; // 'unlock' | 'set1' | 'set2'
-let tempPattern = [];
-let lockCleanup = null;
+let pinMode = 'unlock'; // 'unlock' | 'set1' | 'set2'
+let pinBuffer = '';
+let tempPin = '';
+let nativeSyncTimer = null;
+let isFaceIdAuthenticating = false;
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  scheduleNativeSync();
 }
 
 let toastTimer = null;
@@ -588,7 +779,7 @@ function showToast(msg) {
 }
 
 /* =========================
- * 3. Web Audio API 合成引擎（15款铃声，含4款长铃声）
+ * 3. Web Audio API 合成引擎（还原苹果 iOS 经典铃声）
  * ========================= */
 let audioCtx = null;
 function ensureAudio() {
@@ -613,67 +804,177 @@ function playTone(freq, startOffset = 0, duration = 0.25, type = 'sine', gainPea
   osc.type = type;
   osc.frequency.setValueAtTime(freq, now);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(now);
-  osc.stop(now + duration + 0.03);
+  osc.stop(now + duration + 0.04);
 }
 
-function getRingtoneDurationMs(soundType = 'chime') {
-  const map = { starlight: 9600, dawn_sym: 10200, bowl: 11200, neon_wake: 8800 };
-  return map[soundType] || 2800;
+// 苹果经典木琴/电钢泛音合成器，音色更清亮圆润
+function playAppleBell(freq, startOffset = 0, duration = 0.45, gainPeak = 0.13) {
+  playTone(freq, startOffset, duration, 'sine', gainPeak);
+  playTone(freq * 2, startOffset, duration * 0.55, 'triangle', gainPeak * 0.26);
+  playTone(freq * 3, startOffset, duration * 0.25, 'sine', gainPeak * 0.08);
 }
 
-function playRingtoneOnce(soundType = 'chime') {
+function normalizeSoundKey(soundType) {
+  if (SOUND_NAMES[soundType]) return soundType;
+  const legacyMap = {
+    chime: 'twinkle', chimes: 'twinkle', piano: 'stargaze', silk: 'waves',
+    coins: 'radiate', tritone: 'beacon', musicbox: 'playtime', crystalline: 'twinkle',
+    marimba: 'sencha', guzheng: 'hillside', harp: 'seaside', beep: 'radar',
+    birthday: 'playtime', event: 'beacon',
+    starlight: 'stargaze', dawn_sym: 'summit', bowl: 'slow_rise', neon_wake: 'presto'
+  };
+  return legacyMap[soundType] || 'radar';
+}
+
+function getRingtoneDurationMs(soundType = 'radar') {
+  const key = normalizeSoundKey(soundType);
+  const map = {
+    radar: 2200,
+    waves: 3600,
+    reflection: 3400,
+    beacon: 2400,
+    apex: 2400,
+    radiate: 3000,
+    seaside: 3600,
+    playtime: 2800,
+    slow_rise: 5800,
+    presto: 2200,
+    sencha: 3200,
+    opening: 3200,
+    ripples: 3000,
+    night_owl: 2800,
+    stargaze: 3600,
+    summit: 3400,
+    hillside: 3200,
+    twinkle: 2800
+  };
+  return map[key] || 2600;
+}
+
+function playRingtoneOnce(soundType = 'radar') {
   ensureAudio();
-  if (soundType === 'starlight') {
-    const notes = [[261.63,0,1.4,'sine',0.12],[329.63,0.4,1.4,'sine',0.10],[392.00,0.8,1.4,'sine',0.10],[493.88,1.2,1.6,'triangle',0.08],[523.25,2.0,1.4,'sine',0.11],[659.25,2.6,1.2,'sine',0.09],[783.99,3.2,1.8,'sine',0.09],[587.33,4.4,1.4,'triangle',0.10],[739.99,5.0,1.4,'sine',0.09],[880.00,5.6,1.8,'sine',0.09],[1046.5,6.8,2.2,'sine',0.08]];
-    notes.forEach(n => playTone(...n));
-  } else if (soundType === 'dawn_sym') {
-    const seq = [261.63,329.63,392.00,523.25,659.25,783.99,659.25,523.25,587.33,698.46,880.00,1046.5];
-    seq.forEach((f,i) => playTone(f, i*0.65, 1.5, i%2===0?'sine':'triangle', 0.11));
-  } else if (soundType === 'bowl') {
-    [[174,0,5.2],[348,0.05,4.6],[522,0.1,4.0],[196,5.2,5.6],[392,5.3,4.8]].forEach(([f,s,d]) => playTone(f,s,d,'sine',0.11));
-  } else if (soundType === 'neon_wake') {
-    for (let r = 0; r < 3; r++) {
-      const base = r * 2.7;
-      [523.25,659.25,783.99,1046.5].forEach((f,i) => playTone(f, base + i*0.26, 0.24, 'square', 0.06));
-      playTone(1046.5, base + 1.35, 0.4, 'sawtooth', 0.05);
-    }
-  } else if (soundType === 'piano') {
-    [261.63,329.63,392.00,523.25].forEach((f,i)=>playTone(f,i*0.22,0.65,'triangle',0.12));
-  } else if (soundType === 'coins') {
-    playTone(987.77,0,0.2,'sine',0.15); playTone(1318.51,0.12,0.45,'sine',0.15);
-  } else if (soundType === 'marimba') {
-    [523.25,659.25,587.33,783.99].forEach((f,i)=>playTone(f,i*0.16,0.22,'sine',0.14));
-  } else if (soundType === 'musicbox') {
-    [1046.5,1318.5,1568.0,1318.5].forEach((f,i)=>playTone(f,i*0.24,0.6,'sine',0.09));
-  } else if (soundType === 'guzheng') {
-    [523.25,587.33,659.25,783.99,880.00].forEach((f,i)=>playTone(f,i*0.18,0.6,'triangle',0.11));
-  } else if (soundType === 'harp') {
-    [261.63,329.63,392.00,493.88,659.25].forEach((f,i)=>playTone(f,i*0.15,0.9,'sine',0.1));
-  } else if (soundType === 'radar') {
-    [0,0.25,0.5].forEach(t=>playTone(1200,t,0.16,'square',0.07));
-  } else if (soundType === 'beep') {
-    [0,0.22,0.44].forEach(t=>playTone(880,t,0.16,'sawtooth',0.08));
-  } else if (soundType === 'birthday') {
-    [[392,0],[392,0.22],[440,0.45],[392,0.8],[523.25,1.15],[493.88,1.5]].forEach(([f,t])=>playTone(f,t,0.34,'triangle',0.13));
-  } else if (soundType === 'event') {
-    playTone(587.33,0,0.25,'sine',0.12); playTone(880,0.18,0.4,'sine',0.12);
+  const key = normalizeSoundKey(soundType);
+
+  if (key === 'radar') {
+    // 雷达（默认）
+    [0, 0.15, 0.30, 0.45, 0.90, 1.05, 1.20, 1.35].forEach((t, i) => {
+      playTone(i % 2 === 0 ? 1174.66 : 1318.51, t, 0.10, 'square', 0.065);
+      playTone(2349.32, t, 0.07, 'sine', 0.045);
+    });
+  } else if (key === 'waves') {
+    // 波浪：柔和起伏的海洋和弦
+    [[261.63,0.0],[329.63,0.22],[392.00,0.44],[523.25,0.68],[392.00,1.05],[329.63,1.30],[293.66,1.60],[440.00,1.90],[587.33,2.20]].forEach(([f,s]) => {
+      playTone(f, s, 0.95, 'sine', 0.11);
+      playTone(f * 2, s + 0.03, 0.5, 'triangle', 0.03);
+    });
+  } else if (key === 'reflection') {
+    // 倒影
+    const seq = [
+      [466.16, 0.00, 0.42], [698.46, 0.18, 0.45], [783.99, 0.36, 0.45], [523.25, 0.54, 0.55], [698.46, 0.84, 0.65],
+      [466.16, 1.50, 0.42], [698.46, 1.68, 0.45], [783.99, 1.86, 0.45], [523.25, 2.04, 0.55], [698.46, 2.34, 0.75]
+    ];
+    seq.forEach(([f, s, d]) => playAppleBell(f, s, d, 0.14));
+  } else if (key === 'beacon') {
+    // 灯塔：醒目双频节奏
+    [0, 0.52, 1.04, 1.56].forEach(t => {
+      playTone(880, t, 0.20, 'triangle', 0.14);
+      playTone(1318.51, t + 0.11, 0.24, 'sine', 0.12);
+    });
+  } else if (key === 'apex') {
+    // 顶峰：明快脉冲旋律
+    [[523.25,0],[523.25,0.16],[659.25,0.32],[783.99,0.52],[659.25,0.85],[783.99,1.02],[1046.5,1.20]].forEach(([f,s]) => {
+      playTone(f, s, 0.16, 'triangle', 0.14);
+      playTone(f * 2, s, 0.10, 'sine', 0.05);
+    });
+  } else if (key === 'radiate') {
+    // 辐射：明亮电子扩散感
+    [523.25, 659.25, 783.99, 1046.50, 1318.51, 1046.50, 783.99, 1046.50].forEach((f, i) => {
+      playAppleBell(f, i * 0.26, 0.55, 0.11);
+    });
+  } else if (key === 'seaside') {
+    // 海边：悠扬温暖的三连音
+    [[349.23,0],[440.00,0.22],[523.25,0.44],[659.25,0.72],[587.33,1.15],[523.25,1.45],[440.00,1.75],[523.25,2.10]].forEach(([f,s]) => {
+      playTone(f, s, 0.85, 'sine', 0.11);
+      playTone(f * 1.5, s, 0.45, 'sine', 0.035);
+    });
+  } else if (key === 'playtime') {
+    // 欢乐时光：轻快跳跃木琴
+    [[523.25,0],[659.25,0.14],[783.99,0.28],[1046.5,0.44],[880.0,0.68],[1046.5,0.84],[1318.5,1.02],[1046.5,1.28],[783.99,1.50],[1046.5,1.70]].forEach(([f,s]) => {
+      playTone(f, s, 0.20, 'sine', 0.14);
+      playTone(f * 3, s, 0.06, 'triangle', 0.045);
+    });
+  } else if (key === 'slow_rise') {
+    // 缓慢上升：渐强唤醒长闹钟
+    const seq = [261.63, 329.63, 392.00, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.50];
+    seq.forEach((f, i) => playAppleBell(f, i * 0.54, 1.05, 0.05 + i * 0.011));
+  } else if (key === 'presto') {
+    // 急板：快节奏强提醒
+    [659.25, 783.99, 987.77, 1318.51, 987.77, 1318.51, 1567.98, 1318.51].forEach((f, i) => {
+      playTone(f, i * 0.12, 0.12, 'triangle', 0.13);
+      playTone(f * 2, i * 0.12, 0.06, 'sine', 0.05);
+    });
+  } else if (key === 'sencha') {
+    // 煎茶：东方清雅五声音阶
+    [[523.25,0],[587.33,0.22],[659.25,0.44],[783.99,0.70],[880.00,1.02],[783.99,1.35],[659.25,1.65],[523.25,1.98]].forEach(([f,s]) => {
+      playAppleBell(f, s, 0.65, 0.12);
+    });
+  } else if (key === 'opening') {
+    // 开场
+    const seq = [
+      [392.00, 0.00], [493.88, 0.14], [587.33, 0.28], [783.99, 0.42],
+      [440.00, 0.68], [523.25, 0.82], [659.25, 0.96], [880.00, 1.10],
+      [369.99, 1.36], [440.00, 1.50], [587.33, 1.64], [739.99, 1.78],
+      [392.00, 2.04], [493.88, 2.18], [587.33, 2.32], [783.99, 2.46]
+    ];
+    seq.forEach(([f, s]) => playAppleBell(f, s, 0.34, 0.12));
+  } else if (key === 'ripples') {
+    // 流水：清澈水滴琶音
+    [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 587.33, 880.00].forEach((f, i) => {
+      playTone(f, i * 0.22, 0.55, 'sine', 0.12);
+    });
+  } else if (key === 'night_owl') {
+    // 猫头鹰：圆润轻快夜间提示音
+    [[440.00,0],[554.37,0.16],[659.25,0.32],[554.37,0.52],[880.00,0.85],[659.25,1.08],[554.37,1.32],[440.00,1.58]].forEach(([f,s]) => {
+      playTone(f, s, 0.32, 'sine', 0.13);
+      playTone(f * 2, s, 0.14, 'sine', 0.04);
+    });
+  } else if (key === 'stargaze') {
+    // 凝望星空：空灵梦幻高音星铃
+    [[587.33,0],[880.00,0.28],[1174.66,0.56],[1318.51,0.90],[1174.66,1.32],[880.00,1.68],[1046.50,2.05]].forEach(([f,s]) => {
+      playAppleBell(f, s, 0.95, 0.10);
+    });
+  } else if (key === 'summit') {
+    // 山顶：开阔明亮大调上行
+    [[392.00,0],[493.88,0.20],[587.33,0.40],[783.99,0.65],[987.77,0.98],[783.99,1.32],[1174.66,1.65]].forEach(([f,s]) => {
+      playAppleBell(f, s, 0.72, 0.13);
+    });
+  } else if (key === 'hillside') {
+    // 山涧：清脆灵动山谷回响
+    [[659.25,0],[783.99,0.18],[987.77,0.36],[783.99,0.58],[659.25,0.82],[587.33,1.06],[783.99,1.32],[987.77,1.58]].forEach(([f,s]) => {
+      playAppleBell(f, s, 0.48, 0.11);
+    });
   } else {
-    [783.99,1046.5,1318.5].forEach((f,i)=>playTone(f,i*0.16,0.55,'sine',0.12));
+    // 闪烁：清脆晶莹高频星点
+    [1046.50, 1318.51, 1567.98, 2093.00, 1567.98, 1318.51, 2093.00].forEach((f, i) => {
+      playAppleBell(f, i * 0.22, 0.45, 0.095);
+    });
   }
 }
 
 function previewSound(soundType) {
-  playRingtoneOnce(soundType);
-  showToast(`正在试听：${SOUND_NAMES[soundType] || soundType}`);
+  const key = normalizeSoundKey(soundType);
+  playRingtoneOnce(key);
+  showToast(`正在试听：${SOUND_NAMES[key] || key}`);
 }
 
 function soundSelectOptions(selected) {
-  return Object.entries(SOUND_NAMES).map(([k,v]) => `<option value="${k}" ${k===selected?'selected':''}>${v}</option>`).join('');
+  const key = normalizeSoundKey(selected);
+  return Object.entries(SOUND_NAMES).map(([k,v]) => `<option value="${k}" ${k===key?'selected':''}>${v}</option>`).join('');
 }
 
 /* =========================
@@ -736,12 +1037,17 @@ function diffDays(date) {
  * 5. 主渲染与导航
  * ========================= */
 function switchTab(tab) {
+  if (['overview', 'ledger', 'life', 'calendar'].includes(tab)) {
+    lastMainTab = tab;
+  }
   currentTab = tab;
   document.querySelectorAll('.nav-item').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
-  render();
+  const mc = document.getElementById('mainContent');
+  if (mc) mc.scrollTop = 0;
+  render(true);
 }
 
-function render() {
+function render(animate = false) {
   const urgentLifeCount =
     state.birthdays.filter(b => diffDays(getBirthdayNextDate(b)) <= 3).length +
     state.events.filter(e => !e.done && diffDays(getEventNextDate(e)) <= 3 && diffDays(getEventNextDate(e)) >= 0).length;
@@ -755,21 +1061,29 @@ function render() {
   else if (currentTab === 'ledger') container.innerHTML = renderLedgerPage();
   else if (currentTab === 'life') container.innerHTML = renderLifePage();
   else if (currentTab === 'calendar') container.innerHTML = renderCalendarPage();
-  else if (currentTab === 'stats') container.innerHTML = renderStatsPage();
+  else if (currentTab === 'settings') container.innerHTML = renderSettingsPage();
+  if (animate) {
+    container.classList.remove('page-enter');
+    void container.offsetWidth;
+    container.classList.add('page-enter');
+  }
 }
 
 /* =========================
  * 6. 页面一：总览页
  * ========================= */
 function renderOverview() {
+  const ym = toISO(new Date()).slice(0, 7);
   const totalUnpaid = state.cards.filter(c => !c.paid).reduce((s, c) => s + Number(c.amount || 0), 0);
   const totalAll = state.cards.reduce((s, c) => s + Number(c.amount || 0), 0);
   const paidPct = totalAll > 0 ? Math.round(((totalAll - totalUnpaid) / totalAll) * 100) : 100;
-  const monthExpense = state.ledger.filter(l => l.type === 'expense').reduce((s, l) => s + Number(l.amount), 0);
+  const monthExpense = state.ledger.filter(l => l.type === 'expense' && (l.date || '').startsWith(ym)).reduce((s, l) => s + Number(l.amount), 0);
   const nextB = [...state.birthdays].sort((a,b) => diffDays(getBirthdayNextDate(a)) - diffDays(getBirthdayNextDate(b)))[0];
 
   const cardsHtml = state.cards.map(c => {
     const days = getDaysUntilDue(c.dueDay);
+    const limitVal = Number(c.limit || 0);
+    const usagePct = limitVal > 0 ? Math.min(100, Math.round((Number(c.amount || 0) / limitVal) * 100)) : 0;
     return `
       <div class="bank-card ${c.paid ? 'paid' : ''}" style="background:${c.color || CARD_GRADIENTS[0]}">
         <div class="row">
@@ -783,6 +1097,14 @@ function renderOverview() {
           <div style="font-size:26px;font-weight:800" class="num">¥${Number(c.amount).toLocaleString('zh-CN',{minimumFractionDigits:2})}</div>
           <span style="font-size:12px;opacity:0.9">${c.alarmOn ? `⏰ ${c.alarmTime}` : '已静音'}</span>
         </div>
+        ${limitVal > 0 ? `
+        <div style="margin-top:8px">
+          <div class="row" style="font-size:11px;opacity:0.82;margin-bottom:4px">
+            <span>额度使用率 ${usagePct}%</span>
+            <span class="num">总额度 ¥${limitVal.toLocaleString('zh-CN')}</span>
+          </div>
+          <div class="progress-track" style="height:5px"><div class="progress-fill" style="width:${usagePct}%;background:${usagePct>=80?'#fca5a5':'rgba(255,255,255,0.85)'}"></div></div>
+        </div>` : ''}
         <div class="bank-actions">
           <button class="bank-btn" onclick="toggleCardPaid('${c.id}')">${c.paid ? '取消已还' : '标记已还'}</button>
           <button class="bank-btn" onclick="openCardModal('${c.id}')">编辑 / 铃声</button>
@@ -796,6 +1118,7 @@ function renderOverview() {
       <h1 class="page-title">卡管家 Pro</h1>
       <div style="display:flex;gap:8px">
         <button class="icon-btn" onclick="lockApp()" title="立即锁屏">🔒</button>
+        <button class="icon-btn" onclick="switchTab('settings')" title="设置与闹钟">⚙️</button>
         <button class="icon-btn" onclick="openCardModal()" title="添加信用卡">＋</button>
       </div>
     </div>
@@ -846,29 +1169,32 @@ function toggleCardPaid(id) {
 }
 
 function openCardModal(id = null) {
-  const c = id ? state.cards.find(x => x.id === id) : { bank:'', last4:'', billDay:5, dueDay:25, amount:'', limit:50000, alarmOn:true, alarmTime:'09:00', sound:'chime' };
+  const c = id ? state.cards.find(x => x.id === id) : { bank:'', last4:'', billDay:5, dueDay:25, amount:'', limit:50000, alarmOn:true, alarmTime:'09:00', sound:'radar' };
   openModal(`
     <h3 style="margin:0 0 14px">${id ? '编辑信用卡' : '添加信用卡'}</h3>
     <div class="field"><label>银行名称</label><input class="input" id="f_bank" value="${escapeHtml(c.bank)}" placeholder="例如：招商银行" /></div>
     <div class="row">
-      <div class="field" style="flex:1"><label>卡号后四位</label><input class="input num" id="f_last4" maxlength="4" value="${escapeHtml(c.last4)}" placeholder="6888" /></div>
-      <div class="field" style="flex:1"><label>本期应还(元)</label><input class="input num" id="f_amt" type="number" step="0.01" min="0" value="${c.amount}" placeholder="0.00" /></div>
+      <div class="field" style="flex:1"><label>卡号后四位</label><input class="input num" id="f_last4" inputmode="numeric" maxlength="4" value="${escapeHtml(c.last4)}" placeholder="6888" /></div>
+      <div class="field" style="flex:1"><label>本期应还(元)</label><input class="input num" id="f_amt" type="number" inputmode="decimal" step="0.01" min="0" value="${c.amount}" placeholder="0.00" /></div>
     </div>
     <div class="row">
-      <div class="field" style="flex:1"><label>账单日(号)</label><input class="input num" id="f_bill" type="number" min="1" max="31" value="${c.billDay}" /></div>
-      <div class="field" style="flex:1"><label>还款日(号)</label><input class="input num" id="f_due" type="number" min="1" max="31" value="${c.dueDay}" /></div>
+      <div class="field" style="flex:1"><label>账单日(号)</label><input class="input num" id="f_bill" type="number" inputmode="numeric" min="1" max="31" value="${c.billDay}" /></div>
+      <div class="field" style="flex:1"><label>还款日(号)</label><input class="input num" id="f_due" type="number" inputmode="numeric" min="1" max="31" value="${c.dueDay}" /></div>
     </div>
     <div class="row">
-      <div class="field" style="flex:1"><label>信用额度(元)</label><input class="input num" id="f_limit" type="number" min="0" value="${c.limit || 50000}" /></div>
+      <div class="field" style="flex:1"><label>信用额度(元)</label><input class="input num" id="f_limit" type="number" inputmode="numeric" min="0" value="${c.limit || 50000}" /></div>
       <div class="field" style="flex:1"><label>闹钟时间</label><input class="input num" id="f_atime" type="time" value="${c.alarmTime || '09:00'}" /></div>
     </div>
     <div class="field">
       <label>闹钟铃声</label>
       <div class="row">
-        <select class="select" id="f_sound">${soundSelectOptions(c.sound || 'chime')}</select>
+        <select class="select" id="f_sound">${soundSelectOptions(c.sound || 'radar')}</select>
         <button class="btn secondary sm" onclick="previewSound(document.getElementById('f_sound').value)">🔊 试听</button>
       </div>
     </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:14px">
+      <input type="checkbox" id="f_alarmOn" ${c.alarmOn !== false ? 'checked' : ''} /> 开启到期还款闹钟提醒
+    </label>
     <div class="row" style="margin-top:14px">
       ${id ? `<button class="btn danger" onclick="deleteCard('${id}')">删除</button>` : ''}
       <button class="btn full" onclick="saveCard('${id || ''}')">保存卡片</button>
@@ -884,20 +1210,24 @@ function saveCard(id) {
   const dueDay = Math.min(31, Math.max(1, parseInt(document.getElementById('f_due').value,10) || 20));
   const limit = Math.max(0, parseFloat(document.getElementById('f_limit').value) || 50000);
   const alarmTime = document.getElementById('f_atime').value || '09:00';
-  const sound = document.getElementById('f_sound').value || 'chime';
+  const sound = document.getElementById('f_sound').value || 'radar';
+  const alarmOn = document.getElementById('f_alarmOn').checked;
   if (!bank) return showToast('请填写银行名称');
 
   if (id) {
     const idx = state.cards.findIndex(x => x.id === id);
-    if (idx >= 0) state.cards[idx] = { ...state.cards[idx], bank, last4, amount, billDay, dueDay, limit, alarmTime, sound };
+    if (idx >= 0) state.cards[idx] = { ...state.cards[idx], bank, last4, amount, billDay, dueDay, limit, alarmTime, sound, alarmOn };
   } else {
-    state.cards.unshift({ id:'c'+Date.now(), bank, last4, amount, billDay, dueDay, limit, paid:false, alarmOn:true, alarmTime, sound, source:'手动录入', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
+    state.cards.unshift({ id:'c'+Date.now(), bank, last4, amount, billDay, dueDay, limit, paid:false, alarmOn, alarmTime, sound, source:'手动录入', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
   }
   saveState(); closeModal(); render(); showToast('卡片已保存');
 }
 
 function deleteCard(id) {
   state.cards = state.cards.filter(x => x.id !== id);
+  state.ledger.forEach(l => {
+    if (l.cardId === id) { l.cardId = null; l.syncedToCard = false; }
+  });
   saveState(); closeModal(); render(); showToast('已删除卡片');
 }
 
@@ -905,6 +1235,18 @@ function deleteCard(id) {
  * 7. 页面二：邮箱账单同步与正则解析
  * ========================= */
 function renderMailPage() {
+  const mailboxListHtml = state.mailboxes.map(m => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)">
+      <div style="min-width:0;flex:1">
+        <div style="font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.email)}</div>
+        <div class="muted">${escapeHtml(m.provider)} · ${escapeHtml(m.mode || 'IMAP')} · 同步于 ${escapeHtml(m.lastSync || '刚刚')}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">
+        <button class="btn sm secondary" onclick="openMailboxModal('${m.id}')">更换</button>
+        <button class="btn sm danger" onclick="deleteMailbox('${m.id}')">解绑</button>
+      </div>
+    </div>`).join('') || `<div class="muted" style="padding:10px 0;text-align:center">暂未绑定邮箱，请点击下方添加</div>`;
+
   const pendingHtml = state.pendingBills.map(pb => `
     <div class="card">
       <div class="row">
@@ -931,13 +1273,14 @@ function renderMailPage() {
     </div>
 
     <div class="card">
-      <div class="row">
-        <div>
-          <div style="font-weight:700">已绑定邮箱 (${state.mailboxes.length})</div>
-          <div class="muted">${state.mailboxes.map(m => `${m.provider}: ${m.email}`).join(' / ') || '暂未绑定'}</div>
+      <div class="row" style="margin-bottom:6px">
+        <div style="font-weight:700">已绑定邮箱 (${state.mailboxes.length})</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn sm secondary" onclick="openMailboxModal()">+ 添加邮箱</button>
+          <button class="btn sm" onclick="simulateMailSync()">扫描账单</button>
         </div>
-        <button class="btn sm" onclick="simulateMailSync()">模拟扫描</button>
       </div>
+      ${mailboxListHtml}
     </div>
 
     <div style="font-size:14px;font-weight:700;margin:12px 0 8px">待导入账单 (${state.pendingBills.length})</div>
@@ -954,6 +1297,51 @@ function renderMailPage() {
   `;
 }
 
+function openMailboxModal(id = null) {
+  const m = id ? state.mailboxes.find(x => x.id === id) : { email: '', provider: 'QQ邮箱', mode: 'IMAP 授权码' };
+  const providers = ['QQ邮箱', '163网易邮箱', 'Gmail', 'Outlook', 'iCloud', '企业/自定义邮箱'];
+  openModal(`
+    <h3 style="margin:0 0 14px">${id ? '更换绑定邮箱' : '添加账单邮箱'}</h3>
+    <div class="field">
+      <label>邮箱服务商</label>
+      <select class="select" id="mb_provider">
+        ${providers.map(p => `<option value="${p}" ${m.provider === p ? 'selected' : ''}>${p}</option>`).join('')}
+      </select>
+    </div>
+    <div class="field">
+      <label>邮箱地址</label>
+      <input class="input" id="mb_email" type="email" value="${escapeHtml(m.email)}" placeholder="例如：yourname@qq.com" />
+    </div>
+    <div class="field">
+      <label>连接方式</label>
+      <select class="select" id="mb_mode">
+        <option value="IMAP 授权码" ${m.mode === 'IMAP 授权码' ? 'selected' : ''}>IMAP 授权码</option>
+        <option value="OAuth" ${m.mode === 'OAuth' ? 'selected' : ''}>OAuth 快捷授权</option>
+      </select>
+    </div>
+    <button class="btn full" onclick="saveMailbox('${id || ''}')">保存邮箱设置</button>
+  `);
+}
+
+function saveMailbox(id) {
+  const email = (document.getElementById('mb_email').value || '').trim();
+  const provider = document.getElementById('mb_provider').value;
+  const mode = document.getElementById('mb_mode').value;
+  if (!email || !email.includes('@')) return showToast('请输入有效的邮箱地址');
+  if (id) {
+    const idx = state.mailboxes.findIndex(x => x.id === id);
+    if (idx >= 0) state.mailboxes[idx] = { ...state.mailboxes[idx], email, provider, mode, lastSync: '刚刚更新' };
+  } else {
+    state.mailboxes.push({ id: 'm' + Date.now(), email, provider, mode, lastSync: '刚刚绑定' });
+  }
+  saveState(); closeModal(); render(); showToast(id ? '已更换绑定邮箱' : '已添加账单邮箱');
+}
+
+function deleteMailbox(id) {
+  state.mailboxes = state.mailboxes.filter(x => x.id !== id);
+  saveState(); render(); showToast('已解绑该邮箱');
+}
+
 function simulateMailSync() {
   showToast('正在扫描邮箱账单...');
   setTimeout(() => {
@@ -965,7 +1353,7 @@ function simulateMailSync() {
 function importPendingBill(id) {
   const pb = state.pendingBills.find(x => x.id === id);
   if (!pb) return;
-  state.cards.unshift({ id:'c'+Date.now(), bank:pb.bank, last4:pb.last4, billDay:pb.billDay, dueDay:pb.dueDay, amount:pb.amount, limit:40000, paid:false, alarmOn:true, alarmTime:'09:00', sound:'coins', source:'邮箱同步', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
+  state.cards.unshift({ id:'c'+Date.now(), bank:pb.bank, last4:pb.last4, billDay:pb.billDay, dueDay:pb.dueDay, amount:pb.amount, limit:40000, paid:false, alarmOn:true, alarmTime:'09:00', sound:'radar', source:'邮箱同步', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
   state.pendingBills = state.pendingBills.filter(x => x.id !== id);
   saveState(); render(); showToast(`已导入 ${pb.bank} 账单并开启闹钟`);
 }
@@ -990,37 +1378,49 @@ function parseMailText() {
   const last4 = last4Match ? last4Match[1] : '0000';
   const amount = amtMatch ? parseFloat(amtMatch[1].replace(/,/g,'')) : 0;
   const dueDay = dueMatch ? Math.min(31, Math.max(1, parseInt(dueMatch[1],10))) : 25;
-  state.cards.unshift({ id:'c'+Date.now(), bank, last4, billDay:5, dueDay, amount, limit:50000, paid:false, alarmOn:true, alarmTime:'09:00', sound:'coins', source:'正则解析', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
+  state.cards.unshift({ id:'c'+Date.now(), bank, last4, billDay:5, dueDay, amount, limit:50000, paid:false, alarmOn:true, alarmTime:'09:00', sound:'radar', source:'正则解析', color: CARD_GRADIENTS[state.cards.length % CARD_GRADIENTS.length] });
   saveState(); switchTab('overview'); showToast(`解析成功：${bank} ¥${amount}`);
 }
 
 /* =========================
- * 8. 页面三：记账本（联动卡账）
+ * 8. 页面三：记账本（联动卡账，支持编辑与删除）
  * ========================= */
 function renderLedgerPage() {
-  const exp = state.ledger.filter(l => l.type === 'expense').reduce((s, l) => s + Number(l.amount), 0);
-  const inc = state.ledger.filter(l => l.type === 'income').reduce((s, l) => s + Number(l.amount), 0);
+  const ym = toISO(new Date()).slice(0, 7);
+  const exp = state.ledger.filter(l => l.type === 'expense' && (l.date || '').startsWith(ym)).reduce((s, l) => s + Number(l.amount), 0);
+  const inc = state.ledger.filter(l => l.type === 'income' && (l.date || '').startsWith(ym)).reduce((s, l) => s + Number(l.amount), 0);
   const pct = state.budget > 0 ? Math.min(100, Math.round((exp / state.budget) * 100)) : 0;
   const listHtml = state.ledger.map(l => `
-    <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between">
-      <div>
-        <div style="font-weight:700">${escapeHtml(l.category)} <span class="muted">${escapeHtml(l.note || '')}</span></div>
-        <div class="muted">${l.date} · ${escapeHtml(l.account)}</div>
+    <div class="card" style="padding:12px 14px">
+      <div class="row" style="cursor:pointer" onclick="openLedgerModal('${l.id}')">
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700">${escapeHtml(l.category)} <span class="muted">${escapeHtml(l.note || '')}</span></div>
+          <div class="muted">${l.date} · ${escapeHtml(l.account)}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <div style="font-weight:800;color:${l.type==='expense'?'#ef4444':'#10b981'}" class="num">${l.type==='expense'?'-':'+'}¥${Number(l.amount).toFixed(2)}</div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+            <span style="font-size:12px;color:var(--primary);font-weight:600" onclick="event.stopPropagation();openLedgerModal('${l.id}')">编辑</span>
+            <span style="font-size:12px;color:var(--danger);font-weight:600" onclick="event.stopPropagation();deleteLedger('${l.id}')">删除</span>
+          </div>
+        </div>
       </div>
-      <div style="font-weight:800;color:${l.type==='expense'?'#ef4444':'#10b981'}" class="num">${l.type==='expense'?'-':'+'}¥${Number(l.amount).toFixed(2)}</div>
-    </div>`).join('');
+    </div>`).join('') || `<div class="card muted" style="text-align:center">暂无收支记录，点击右上角「记一笔」开始记录</div>`;
 
   return `
     <div class="page-header">
       <h1 class="page-title">记账本</h1>
-      <button class="btn sm" onclick="openLedgerModal()">+ 记一笔</button>
+      <div style="display:flex;gap:6px">
+        <button class="btn sm secondary" onclick="openBudgetModal()">预算</button>
+        <button class="btn sm" onclick="openLedgerModal()">+ 记一笔</button>
+      </div>
     </div>
     <div class="card hero-card">
-      <div class="muted" style="color:rgba(255,255,255,0.78)">本月结余</div>
+      <div class="muted" style="color:rgba(255,255,255,0.78)">本月结余 (${ym})</div>
       <div style="font-size:32px;font-weight:800;margin:4px 0 10px" class="num">¥${(inc-exp).toFixed(2)}</div>
       <div class="row" style="font-size:12px;margin-bottom:6px">
-        <span class="num">支出 ¥${exp.toFixed(0)} / 预算 ¥${state.budget}</span>
-        <span class="num">收入 ¥${inc.toFixed(0)}</span>
+        <span class="num">本月支出 ¥${exp.toFixed(0)} / 预算 ¥${state.budget}</span>
+        <span class="num">本月收入 ¥${inc.toFixed(0)}</span>
       </div>
       <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${pct>=90?'#ef4444':pct>=70?'#f59e0b':'#34d399'}"></div></div>
     </div>
@@ -1028,44 +1428,115 @@ function renderLedgerPage() {
   `;
 }
 
-function openLedgerModal() {
-  const cardOpts = state.cards.map(c => `<option value="card:${c.id}">${escapeHtml(c.bank)} ${c.last4}</option>`).join('');
+function openBudgetModal() {
   openModal(`
-    <h3 style="margin:0 0 14px">记一笔</h3>
-    <div class="row" style="margin-bottom:12px">
-      <select class="select" id="l_type"><option value="expense">支出</option><option value="income">收入</option></select>
-      <input class="input num" id="l_amt" type="number" step="0.01" min="0.01" placeholder="金额" />
+    <h3 style="margin:0 0 14px">设置月度消费预算</h3>
+    <div class="field">
+      <label>每月预算上限（元）</label>
+      <input class="input num" id="f_budget" type="number" inputmode="numeric" min="100" step="100" value="${state.budget || 5000}" />
     </div>
-    <div class="field"><label>分类</label><input class="input" id="l_cat" value="餐饮美食" /></div>
-    <div class="field"><label>账户</label><select class="select" id="l_acc"><option value="微信支付">微信支付</option><option value="支付宝">支付宝</option><option value="储蓄卡">储蓄卡</option>${cardOpts}</select></div>
-    <div class="field"><label>备注</label><input class="input" id="l_note" placeholder="可选" /></div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px">
-      <input type="checkbox" id="l_sync" checked /> 使用信用卡支出时，同步累加到本期账单
-    </label>
-    <button class="btn full" onclick="saveLedger()">保存记录</button>
+    <button class="btn full" onclick="saveBudget()">保存预算</button>
   `);
 }
 
-function saveLedger() {
+function saveBudget() {
+  const val = parseFloat(document.getElementById('f_budget').value);
+  if (!val || val <= 0) return showToast('请输入有效预算金额');
+  state.budget = Math.round(val);
+  saveState(); closeModal(); render(); showToast(`月度预算已设为 ¥${state.budget}`);
+}
+
+function openLedgerModal(id = null) {
+  const rec = id ? state.ledger.find(x => x.id === id) : { type: 'expense', amount: '', category: '餐饮美食', account: '微信支付', date: toISO(new Date()), note: '', cardId: null };
+  const selectedAcc = rec.cardId ? `card:${rec.cardId}` : rec.account;
+  const cardOpts = state.cards.map(c => `<option value="card:${c.id}" ${selectedAcc === `card:${c.id}` ? 'selected' : ''}>${escapeHtml(c.bank)} ${c.last4}</option>`).join('');
+  openModal(`
+    <h3 style="margin:0 0 14px">${id ? '编辑账目' : '记一笔'}</h3>
+    <div class="row" style="margin-bottom:12px">
+      <select class="select" id="l_type">
+        <option value="expense" ${rec.type === 'expense' ? 'selected' : ''}>支出</option>
+        <option value="income" ${rec.type === 'income' ? 'selected' : ''}>收入</option>
+      </select>
+      <input class="input num" id="l_amt" type="number" inputmode="decimal" step="0.01" min="0.01" value="${rec.amount}" placeholder="金额" />
+    </div>
+    <div class="row">
+      <div class="field" style="flex:1"><label>分类</label><input class="input" id="l_cat" value="${escapeHtml(rec.category)}" /></div>
+      <div class="field" style="flex:1"><label>日期</label><input class="input num" id="l_date" type="date" value="${rec.date || toISO(new Date())}" /></div>
+    </div>
+    <div class="field"><label>账户</label>
+      <select class="select" id="l_acc">
+        <option value="微信支付" ${selectedAcc === '微信支付' ? 'selected' : ''}>微信支付</option>
+        <option value="支付宝" ${selectedAcc === '支付宝' ? 'selected' : ''}>支付宝</option>
+        <option value="储蓄卡" ${selectedAcc === '储蓄卡' ? 'selected' : ''}>储蓄卡</option>
+        ${cardOpts}
+      </select>
+    </div>
+    <div class="field"><label>备注</label><input class="input" id="l_note" value="${escapeHtml(rec.note || '')}" placeholder="可选" /></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px">
+      <input type="checkbox" id="l_sync" ${(!id || rec.syncedToCard) ? 'checked' : ''} /> 使用信用卡支出时，同步更新本期账单
+    </label>
+    <div class="row">
+      ${id ? `<button class="btn danger" onclick="deleteLedger('${id}')">删除</button>` : ''}
+      <button class="btn full" onclick="saveLedger('${id || ''}')">${id ? '保存修改' : '保存记录'}</button>
+    </div>
+  `);
+}
+
+function adjustCardBill(cardId, delta) {
+  if (!cardId || !delta) return;
+  const card = state.cards.find(c => c.id === cardId);
+  if (card) card.amount = Math.max(0, Number((Number(card.amount) + delta).toFixed(2)));
+}
+
+function saveLedger(id) {
   const type = document.getElementById('l_type').value;
   const amount = parseFloat(document.getElementById('l_amt').value);
   const category = document.getElementById('l_cat').value.trim() || '日常';
+  const date = document.getElementById('l_date').value || toISO(new Date());
   const accVal = document.getElementById('l_acc').value;
   const note = document.getElementById('l_note').value.trim();
   const sync = document.getElementById('l_sync').checked;
   if (!amount || amount <= 0) return showToast('请输入正确金额');
 
-  let account = accVal;
-  if (accVal.startsWith('card:')) {
-    const cid = accVal.slice(5);
-    const card = state.cards.find(c => c.id === cid);
-    if (card) {
-      account = `${card.bank} ${card.last4}`;
-      if (type === 'expense' && sync) card.amount = Number((Number(card.amount) + amount).toFixed(2));
+  // 若为编辑，先回退原记录对信用卡账单的累加
+  if (id) {
+    const old = state.ledger.find(x => x.id === id);
+    if (old && old.type === 'expense' && old.cardId && old.syncedToCard) {
+      adjustCardBill(old.cardId, -Number(old.amount));
     }
   }
-  state.ledger.unshift({ id:'l'+Date.now(), type, amount, category, account, date: toISO(new Date()), note });
-  saveState(); closeModal(); render(); showToast('已记账');
+
+  let account = accVal, cardId = null, syncedToCard = false;
+  if (accVal.startsWith('card:')) {
+    cardId = accVal.slice(5);
+    const card = state.cards.find(c => c.id === cardId);
+    if (card) {
+      account = `${card.bank} ${card.last4}`;
+      if (type === 'expense' && sync) {
+        adjustCardBill(cardId, amount);
+        syncedToCard = true;
+      }
+    }
+  }
+
+  const record = { id: id || ('l' + Date.now()), type, amount, category, account, date, note, cardId, syncedToCard };
+  if (id) {
+    const idx = state.ledger.findIndex(x => x.id === id);
+    if (idx >= 0) state.ledger[idx] = record;
+  } else {
+    state.ledger.unshift(record);
+  }
+  saveState(); closeModal(); render(); showToast(id ? '账目已更新' : '已记账');
+}
+
+function deleteLedger(id) {
+  const rec = state.ledger.find(x => x.id === id);
+  if (!rec) return;
+  if (rec.type === 'expense' && rec.cardId && rec.syncedToCard) {
+    adjustCardBill(rec.cardId, -Number(rec.amount));
+  }
+  state.ledger = state.ledger.filter(x => x.id !== id);
+  saveState(); closeModal(); render(); showToast('已删除该笔账目');
 }
 
 /* =========================
@@ -1153,7 +1624,7 @@ function toggleEventDone(id) {
 
 function openLifeModal(kind, id = null) {
   if (kind === 'birthday') {
-    const b = id ? state.birthdays.find(x => x.id === id) : { name:'', calendar:'solar', month:1, day:1, isLeap:false, alarmTime:'08:30', advanceDays:[0,1,3], sound:'birthday', wish:'生日快乐，万事顺遂！' };
+    const b = id ? state.birthdays.find(x => x.id === id) : { name:'', calendar:'solar', month:1, day:1, isLeap:false, alarmTime:'08:30', advanceDays:[0,1,3], sound:'playtime', wish:'生日快乐，万事顺遂！' };
     openModal(`
       <h3 style="margin:0 0 14px">${id?'编辑生日':'新增生日'}</h3>
       <div class="field"><label>姓名</label><input class="input" id="b_name" value="${escapeHtml(b.name)}" placeholder="例如：妈妈" /></div>
@@ -1168,10 +1639,16 @@ function openLifeModal(kind, id = null) {
       </div>
       <div class="field"><label>闹钟铃声</label><div class="row"><select class="select" id="b_sound">${soundSelectOptions(b.sound)}</select><button class="btn sm secondary" onclick="previewSound(document.getElementById('b_sound').value)">🔊 试听</button></div></div>
       <div class="field"><label>祝福语</label><textarea class="textarea" id="b_wish">${escapeHtml(b.wish)}</textarea></div>
-      <button class="btn full" style="background:var(--pink)" onclick="saveBirthday('${id||''}')">保存生日</button>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:14px">
+        <input type="checkbox" id="b_alarmOn" ${b.alarmOn !== false ? 'checked' : ''} /> 开启生日闹钟提醒
+      </label>
+      <div class="row">
+        ${id ? `<button class="btn danger" onclick="deleteBirthday('${id}')">删除</button>` : ''}
+        <button class="btn full" style="background:var(--pink)" onclick="saveBirthday('${id||''}')">保存生日</button>
+      </div>
     `);
   } else {
-    const e = id ? state.events.find(x => x.id === id) : { title:'', repeat:'monthly_day', monthlyDay:10, date:toISO(new Date()), alarmTime:'09:00', advanceDays:[0], sound:'event' };
+    const e = id ? state.events.find(x => x.id === id) : { title:'', repeat:'monthly_day', monthlyDay:10, date:toISO(new Date()), alarmTime:'09:00', advanceDays:[0], sound:'beacon', alarmOn:true };
     openModal(`
       <h3 style="margin:0 0 14px">${id?'编辑事项':'新增事项'}</h3>
       <div class="field"><label>标题</label><input class="input" id="e_title" value="${escapeHtml(e.title)}" placeholder="例如：交房租" /></div>
@@ -1190,7 +1667,13 @@ function openLifeModal(kind, id = null) {
         <div class="field" style="flex:1"><label>基准日期</label><input class="input num" id="e_date" type="date" value="${e.date || toISO(new Date())}" /></div>
       </div>
       <div class="field"><label>闹钟铃声</label><div class="row"><select class="select" id="e_sound">${soundSelectOptions(e.sound)}</select><button class="btn sm secondary" onclick="previewSound(document.getElementById('e_sound').value)">🔊 试听</button></div></div>
-      <button class="btn full" style="background:var(--purple)" onclick="saveEvent('${id||''}')">保存事项</button>
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:14px">
+        <input type="checkbox" id="e_alarmOn" ${e.alarmOn !== false ? 'checked' : ''} /> 开启事项闹钟提醒
+      </label>
+      <div class="row">
+        ${id ? `<button class="btn danger" onclick="deleteEvent('${id}')">删除</button>` : ''}
+        <button class="btn full" style="background:var(--purple)" onclick="saveEvent('${id||''}')">保存事项</button>
+      </div>
     `);
   }
 }
@@ -1198,14 +1681,16 @@ function openLifeModal(kind, id = null) {
 function saveBirthday(id) {
   const name = document.getElementById('b_name').value.trim();
   if (!name) return showToast('请填写姓名');
+  const parsedAdv = (document.getElementById('b_adv').value || '0').split(',').map(x => parseInt(x.trim(),10)).filter(x => !isNaN(x) && x >= 0);
   const data = {
     name,
     calendar: document.getElementById('b_cal').value,
     month: Math.min(12, Math.max(1, parseInt(document.getElementById('b_m').value,10)||1)),
     day: Math.min(31, Math.max(1, parseInt(document.getElementById('b_d').value,10)||1)),
-    isLeap: false, alarmOn: true,
+    isLeap: false,
+    alarmOn: document.getElementById('b_alarmOn').checked,
     alarmTime: document.getElementById('b_time').value || '08:30',
-    advanceDays: (document.getElementById('b_adv').value || '0').split(',').map(x => parseInt(x.trim(),10)).filter(x => !isNaN(x) && x >= 0),
+    advanceDays: parsedAdv.length ? [...new Set(parsedAdv)] : [0],
     sound: document.getElementById('b_sound').value,
     wish: document.getElementById('b_wish').value
   };
@@ -1214,6 +1699,11 @@ function saveBirthday(id) {
     if (i >= 0) state.birthdays[i] = { ...state.birthdays[i], ...data };
   } else state.birthdays.unshift({ id:'b'+Date.now(), ...data });
   saveState(); closeModal(); render(); showToast('生日已保存');
+}
+
+function deleteBirthday(id) {
+  state.birthdays = state.birthdays.filter(x => x.id !== id);
+  saveState(); closeModal(); render(); showToast('已删除该生日提醒');
 }
 
 function saveEvent(id) {
@@ -1227,7 +1717,8 @@ function saveEvent(id) {
     date: document.getElementById('e_date').value || toISO(new Date()),
     alarmTime: document.getElementById('e_time').value || '09:00',
     sound: document.getElementById('e_sound').value,
-    alarmOn: true, done: false
+    alarmOn: document.getElementById('e_alarmOn').checked,
+    done: false
   };
   if (id) {
     const i = state.events.findIndex(x => x.id === id);
@@ -1236,28 +1727,68 @@ function saveEvent(id) {
   saveState(); closeModal(); render(); showToast('事项已保存');
 }
 
+function deleteEvent(id) {
+  state.events = state.events.filter(x => x.id !== id);
+  saveState(); closeModal(); render(); showToast('已删除该事项');
+}
+
 /* =========================
  * 10. 页面五：综合日历（含选中日明细）
  * ========================= */
 function getDayMarks(y, m, d) {
   const iso = `${y}-${pad(m+1)}-${pad(d)}`;
+  const cellDate = new Date(y, m, d);
+  const cellLunar = getLunarInfo(cellDate);
+  const dim = daysInMonth(y, m);
   const items = [];
   state.cards.forEach(c => {
-    if (c.billDay === d) items.push({ dot:'blue', text:`账单日：${c.bank} ••••${c.last4}` });
-    if (c.dueDay === d) items.push({ dot:'red', text:`还款日：${c.bank} ¥${c.amount}` });
+    if (Math.min(c.billDay, dim) === d) items.push({ dot:'blue', text:`账单日：${c.bank} ••••${c.last4}` });
+    if (Math.min(c.dueDay, dim) === d) items.push({ dot:'red', text:`还款日：${c.bank} ¥${c.amount}` });
   });
   state.birthdays.forEach(b => {
-    const nd = getBirthdayNextDate(b);
-    if (nd.getFullYear()===y && nd.getMonth()===m && nd.getDate()===d) items.push({ dot:'pink', text:`生日：${b.name}` });
+    if (b.calendar === 'lunar') {
+      if (cellLunar.month === b.month && (!b.isLeap || cellLunar.isLeap)) {
+        if (cellLunar.day === b.day) {
+          items.push({ dot:'pink', text:`农历生日：${b.name}` });
+        } else if (b.day === 30 && cellLunar.day === 29) {
+          const nextL = getLunarInfo(new Date(y, m, d + 1));
+          if (nextL.month !== b.month) items.push({ dot:'pink', text:`农历生日：${b.name}` });
+        }
+      }
+    } else if (b.month === m + 1 && Math.min(b.day, dim) === d) {
+      items.push({ dot:'pink', text:`公历生日：${b.name}` });
+    }
   });
   state.events.forEach(e => {
-    if (e.repeat === 'monthly_day' && getMonthlyTargetDay(y, m, e.monthlyDay) === d) items.push({ dot:'purple', text:`事项：${e.title}` });
-    else if (e.date === iso) items.push({ dot:'purple', text:`事项：${e.title}` });
+    if (e.repeat === 'monthly_day') {
+      if (getMonthlyTargetDay(y, m, e.monthlyDay) === d) items.push({ dot:'purple', text:`事项：${e.title}` });
+    } else if (e.repeat === 'yearly' && e.date) {
+      const base = new Date(e.date + 'T00:00:00');
+      if (base.getMonth() === m && Math.min(base.getDate(), dim) === d) items.push({ dot:'purple', text:`事项：${e.title}` });
+    } else if (e.repeat === 'weekly' && e.date) {
+      const base = new Date(e.date + 'T00:00:00');
+      if (cellDate >= base && cellDate.getDay() === base.getDay()) items.push({ dot:'purple', text:`事项：${e.title}` });
+    } else if (e.date === iso) {
+      items.push({ dot:'purple', text:`事项：${e.title}` });
+    }
   });
   state.ledger.forEach(l => {
-    if (l.date === iso) items.push({ dot:'green', text:`${l.type==='expense'?'支出':'收入'}：${l.category} ¥${l.amount}` });
+    if (l.date === iso) items.push({ dot:'green', text:`记账：${l.category} ${l.type==='expense'?'-':'+'}¥${Number(l.amount).toFixed(2)}` });
   });
   return items;
+}
+
+function changeCalendarMonth(delta) {
+  calMonth += delta;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  else if (calMonth > 11) { calMonth = 0; calYear++; }
+  const now = new Date();
+  if (calYear === now.getFullYear() && calMonth === now.getMonth()) {
+    calSelectedISO = toISO(now);
+  } else {
+    calSelectedISO = `${calYear}-${pad(calMonth + 1)}-01`;
+  }
+  render();
 }
 
 function renderCalendarPage() {
@@ -1268,53 +1799,93 @@ function renderCalendarPage() {
   for (let i = 0; i < firstDow; i++) cells += '<div></div>';
   for (let d = 1; d <= dim; d++) {
     const iso = `${calYear}-${pad(calMonth+1)}-${pad(d)}`;
+    const cellDate = new Date(calYear, calMonth, d);
+    const lInfo = getLunarInfo(cellDate);
+    const lunarText = getLunarDayLabel(cellDate);
     const marks = getDayMarks(calYear, calMonth, d);
     const uniqueDots = [...new Set(marks.map(x => x.dot))].slice(0, 4);
     cells += `<div class="cal-cell ${iso===todayISO?'today':''} ${iso===calSelectedISO?'selected':''}" onclick="calSelectedISO='${iso}';render()">
       <span class="num">${d}</span>
+      <span class="cal-lunar ${lInfo.day===1?'first-day':''}">${lunarText}</span>
       <div class="dots">${uniqueDots.map(c => `<span class="dot ${c}"></span>`).join('')}</div>
     </div>`;
   }
   const sel = new Date(calSelectedISO + 'T00:00:00');
+  const selLunar = getLunarFullLabel(sel);
   const selMarks = getDayMarks(sel.getFullYear(), sel.getMonth(), sel.getDate());
   return `
     <div class="page-header">
       <h1 class="page-title">${calYear}年${calMonth+1}月</h1>
       <div style="display:flex;gap:6px">
-        <button class="icon-btn" onclick="calMonth--;if(calMonth<0){calMonth=11;calYear--;}render()">‹</button>
+        <button class="icon-btn" onclick="changeCalendarMonth(-1)">‹</button>
         <button class="btn sm secondary" onclick="calYear=new Date().getFullYear();calMonth=new Date().getMonth();calSelectedISO=toISO(new Date());render()">今天</button>
-        <button class="icon-btn" onclick="calMonth++;if(calMonth>11){calMonth=0;calYear++;}render()">›</button>
+        <button class="icon-btn" onclick="changeCalendarMonth(1)">›</button>
       </div>
     </div>
     <div class="card">
       <div class="cal-grid">
-        ${['日','一','二','三','四','五','六'].map(w=>`<div class="cal-dow">${w}</div>`).join('')}
+        <div class="cal-dow">日</div><div class="cal-dow">一</div><div class="cal-dow">二</div><div class="cal-dow">三</div><div class="cal-dow">四</div><div class="cal-dow">五</div><div class="cal-dow">六</div>
         ${cells}
+      </div>
+      <div class="cal-legend">
+        <span><i class="dot blue"></i>账单日</span>
+        <span><i class="dot red"></i>还款日</span>
+        <span><i class="dot pink"></i>生日</span>
+        <span><i class="dot purple"></i>事项</span>
+        <span><i class="dot green"></i>记账</span>
       </div>
     </div>
     <div class="card">
-      <div style="font-weight:700;margin-bottom:8px">${calSelectedISO} 当日明细</div>
+      <div class="row" style="margin-bottom:8px">
+        <div style="font-weight:700">${calSelectedISO} 当日明细</div>
+        <span class="badge">${selLunar}</span>
+      </div>
       ${selMarks.length ? selMarks.map(m => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px"><span class="dot ${m.dot}"></span><span>${escapeHtml(m.text)}</span></div>`).join('') : '<div class="muted">当天暂无账单、生日或事项记录</div>'}
     </div>
   `;
 }
 
 /* =========================
- * 11. 页面六：闹钟、铃声库、手势锁与备份
+ * 11. 设置与闹钟中心（后台推送、铃声库、面容 ID 锁、数据备份）
  * ========================= */
-function renderStatsPage() {
+function renderSettingsPage() {
   const ringButtons = Object.entries(SOUND_NAMES).map(([k,v]) =>
     `<button class="chip" onclick="previewSound('${k}')">${v}</button>`
   ).join('');
 
+  const activeAlarms =
+    state.cards.filter(c => c.alarmOn && !c.paid).length +
+    state.birthdays.filter(b => b.alarmOn !== false).length +
+    state.events.filter(e => e.alarmOn !== false && !e.done).length;
+
   return `
     <div class="page-header">
-      <h1 class="page-title">闹钟与统计</h1>
-      <button class="btn sm danger" onclick="resetDemoData()">重置数据</button>
+      <button class="icon-btn" onclick="switchTab(lastMainTab)">‹ 返回</button>
+      <h1 class="page-title" style="font-size:20px">设置与闹钟</h1>
+      <button class="btn sm danger" onclick="resetDemoData()">重置</button>
+    </div>
+
+    <div class="card" style="padding:12px 14px">
+      <div class="row">
+        <div>
+          <div style="font-size:14px;font-weight:700">📊 当前已启用闹钟</div>
+          <div class="muted">信用卡 ${state.cards.filter(c=>c.alarmOn&&!c.paid).length} · 生日 ${state.birthdays.filter(b=>b.alarmOn!==false).length} · 事项 ${state.events.filter(e=>e.alarmOn!==false&&!e.done).length}</div>
+        </div>
+        <span class="badge green">${activeAlarms} 个运行中</span>
+      </div>
     </div>
 
     <div class="card">
-      <div style="font-weight:700;margin-bottom:10px">🔔 全屏响铃测试</div>
+      <div style="font-weight:700;margin-bottom:6px">📲 iOS 后台推送与锁屏响铃</div>
+      <div class="muted" style="margin-bottom:10px">将所有还款、生日、事项写入 iOS 系统通知队列，退出后台也能准时推送响铃</div>
+      <div class="row">
+        <button class="btn sm full" onclick="syncNativeAlarms(true)">同步后台通知</button>
+        <button class="btn sm secondary full" onclick="testBackgroundNotification()">5秒后后台测试</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:10px">🔔 前台全屏响铃测试</div>
       <div class="row">
         <button class="btn sm full" onclick="triggerTestAlarm('card')">还款提醒</button>
         <button class="btn sm full" style="background:var(--pink)" onclick="triggerTestAlarm('birthday')">生日祝福</button>
@@ -1324,25 +1895,25 @@ function renderStatsPage() {
 
     <div class="card">
       <div class="row" style="cursor:pointer" onclick="ringDrawerOpen=!ringDrawerOpen;render()">
-        <strong style="font-size:14px">🎵 闹钟铃声库 (${Object.keys(SOUND_NAMES).length}款·含4款长铃声)</strong>
+        <strong style="font-size:14px">🎵 苹果经典铃声库 (${Object.keys(SOUND_NAMES).length}款·iOS 音色)</strong>
         <span class="badge">${ringDrawerOpen?'收起 ▲':'展开试听 ▼'}</span>
       </div>
       ${ringDrawerOpen ? `<div class="row-wrap" style="margin-top:12px">${ringButtons}</div>` : ''}
     </div>
 
     <div class="card">
-      <div style="font-weight:700;margin-bottom:10px">🔐 启动手势密码锁</div>
+      <div style="font-weight:700;margin-bottom:10px">🪪 面容 ID（Face ID）开屏锁</div>
       <div class="row" style="margin-bottom:10px">
-        <span style="font-size:14px">开启手势锁</span>
-        <label class="switch"><input type="checkbox" ${state.security.enabled?'checked':''} onchange="state.security.enabled=this.checked;saveState();showToast(this.checked?'已开启手势锁':'已关闭手势锁')" /><span class="slider"></span></label>
+        <span style="font-size:14px">开启启动锁屏保护</span>
+        <label class="switch"><input type="checkbox" ${state.security.enabled?'checked':''} onchange="state.security.enabled=this.checked;saveState();showToast(this.checked?'已开启开屏锁':'已关闭开屏锁')" /><span class="slider"></span></label>
       </div>
       <div class="row" style="margin-bottom:12px">
-        <span style="font-size:14px">无痕隐轨模式</span>
-        <label class="switch"><input type="checkbox" ${state.security.hiddenTrack?'checked':''} onchange="state.security.hiddenTrack=this.checked;saveState()" /><span class="slider"></span></label>
+        <span style="font-size:14px">优先使用 Face ID 解锁</span>
+        <label class="switch"><input type="checkbox" ${state.security.useFaceId!==false?'checked':''} onchange="state.security.useFaceId=this.checked;saveState()" /><span class="slider"></span></label>
       </div>
       <div class="row">
-        <button class="btn sm secondary full" onclick="startSetPattern()">修改新手势</button>
-        <button class="btn sm full" onclick="lockApp()">立即锁屏</button>
+        <button class="btn sm secondary full" onclick="startSetPin()">修改备用密码</button>
+        <button class="btn sm full" onclick="lockApp()">立即锁屏测试</button>
       </div>
     </div>
 
@@ -1362,16 +1933,49 @@ function resetDemoData() {
   const sec = state.security;
   state = createDefaultData();
   state.security = sec;
-  saveState(); render(); showToast('已重置示例数据（保留手势密码）');
+  saveState(); render(); showToast('已重置示例数据（保留锁屏密码设置）');
 }
 
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `CardGuardPro-backup-${toISO(new Date())}.json`;
-  a.click();
-  showToast('已导出备份文件');
+async function exportBackup() {
+  const jsonStr = JSON.stringify(state, null, 2);
+  const fileName = `CardGuardPro-backup-${toISO(new Date())}.json`;
+  try {
+    if (navigator.share && navigator.canShare) {
+      const file = new File([jsonStr], fileName, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: '卡管家 Pro 数据备份', files: [file] });
+        showToast('已打开系统分享备份');
+        return;
+      }
+    }
+  } catch (e) {}
+  try {
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (e) {}
+  openModal(`
+    <h3 style="margin:0 0 10px">备份数据（JSON）</h3>
+    <div class="muted" style="margin-bottom:10px">已尝试下载文件；若 iOS 未自动保存，可点击下方按钮一键复制备份文本。</div>
+    <textarea class="textarea num" id="backupJsonBox" readonly style="min-height:140px;font-size:12px">${escapeHtml(jsonStr)}</textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn secondary full" onclick="closeModal()">关闭</button>
+      <button class="btn full" onclick="copyBackupText()">一键复制</button>
+    </div>
+  `);
+}
+
+function copyBackupText() {
+  const box = document.getElementById('backupJsonBox');
+  if (!box) return;
+  box.select();
+  try { document.execCommand('copy'); showToast('备份文本已复制到剪贴板'); } catch (e) { showToast('复制失败，请手动全选复制'); }
 }
 
 function importBackup(ev) {
@@ -1391,39 +1995,347 @@ function importBackup(ev) {
 }
 
 /* =========================
- * 12. 弹窗与全屏响铃
+ * 13. 面容 ID (Face ID) 与备用 4 位数字密码锁
+ * ========================= */
+function getNativeBiometricPlugin() {
+  return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeBiometric) || null;
+}
+
+function lockApp() {
+  if (!state.security.enabled) return showToast('请先开启开屏锁');
+  isUnlocked = false;
+  pinMode = 'unlock';
+  pinBuffer = '';
+  document.getElementById('cancelSetPinBtn').style.display = 'none';
+  document.getElementById('togglePinBtn').style.display = 'inline';
+  document.getElementById('lockOverlay').classList.add('open');
+  if (state.security.useFaceId !== false) {
+    switchLockView('faceid');
+    setTimeout(() => authenticateWithFaceID(), 260);
+  } else {
+    switchLockView('pin');
+  }
+}
+
+function switchLockView(view) {
+  const faceView = document.getElementById('faceIdView');
+  const pinView = document.getElementById('pinView');
+  const clockWrap = document.getElementById('lockClockWrap');
+  const pinHeader = document.getElementById('lockPinHeader');
+  const toggleBtn = document.getElementById('togglePinBtn');
+  const leftFn = document.getElementById('pinLeftFn');
+  if (view === 'faceid' && pinMode === 'unlock') {
+    faceView.style.display = 'flex';
+    pinView.style.display = 'none';
+    if (clockWrap) clockWrap.style.display = 'block';
+    if (pinHeader) pinHeader.style.display = 'none';
+    toggleBtn.style.display = 'inline-block';
+  } else {
+    faceView.style.display = 'none';
+    pinView.style.display = 'block';
+    if (clockWrap) clockWrap.style.display = 'none';
+    if (pinHeader) pinHeader.style.display = 'block';
+    toggleBtn.style.display = 'none';
+    if (leftFn) leftFn.style.visibility = pinMode === 'unlock' ? 'visible' : 'hidden';
+    pinBuffer = '';
+    updatePinDots();
+    if (pinMode === 'unlock') {
+      document.getElementById('lockTitle').textContent = '输入密码';
+      document.getElementById('lockHint').textContent = state.security.isDefaultPin ? '默认备用密码：0000' : '请输入 4 位备用密码';
+    }
+  }
+}
+
+async function authenticateWithFaceID() {
+  if (isFaceIdAuthenticating) return;
+  const orb = document.getElementById('faceIdOrb');
+  const plugin = getNativeBiometricPlugin();
+  if (!plugin) {
+    if (orb) orb.classList.remove('scanning');
+    showToast('当前为浏览器预览环境，请使用备用密码 (默认 0000)');
+    switchLockView('pin');
+    return;
+  }
+  isFaceIdAuthenticating = true;
+  if (orb) orb.classList.add('scanning');
+  try {
+    const avail = await plugin.isAvailable();
+    if (!avail || !avail.isAvailable) {
+      showToast('设备未开启面容 ID，请使用备用密码');
+      switchLockView('pin');
+      return;
+    }
+    await plugin.verifyIdentity({
+      reason: '请验证面容 ID 以解锁卡管家 Pro',
+      title: '面容 ID 解锁',
+      subtitle: '保护您的信用卡账单与记账隐私',
+      useFallback: true
+    });
+    unlockSuccess();
+  } catch (err) {
+    showToast('面容 ID 验证未通过，可重试或使用备用密码');
+  } finally {
+    isFaceIdAuthenticating = false;
+    if (orb) orb.classList.remove('scanning');
+  }
+}
+
+function unlockSuccess() {
+  playTone(784, 0, 0.12, 'sine', 0.12);
+  playTone(1046.5, 0.08, 0.18, 'sine', 0.12);
+  document.getElementById('lockOverlay').classList.remove('open');
+  isUnlocked = true;
+}
+
+function startSetPin() {
+  pinMode = 'set1';
+  pinBuffer = '';
+  tempPin = '';
+  document.getElementById('lockTitle').textContent = '设置 4 位备用密码';
+  document.getElementById('lockHint').textContent = '当面容 ID 无法识别时可用此密码解锁';
+  document.getElementById('cancelSetPinBtn').style.display = 'inline';
+  document.getElementById('lockOverlay').classList.add('open');
+  switchLockView('pin');
+}
+
+function cancelPinSetMode() {
+  pinMode = 'unlock';
+  pinBuffer = '';
+  document.getElementById('lockOverlay').classList.remove('open');
+}
+
+function updatePinDots() {
+  document.querySelectorAll('#pinDots .pin-dot').forEach((el, idx) => {
+    el.classList.toggle('filled', idx < pinBuffer.length);
+  });
+}
+
+function inputPin(digit) {
+  ensureAudio();
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += digit;
+  updatePinDots();
+  if (pinBuffer.length === 4) {
+    setTimeout(handlePinComplete, 120);
+  }
+}
+
+function backspacePin() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
+}
+
+function handlePinComplete() {
+  const savedPin = state.security.pin || '0000';
+  if (pinMode === 'unlock') {
+    if (pinBuffer === savedPin) {
+      unlockSuccess();
+    } else {
+      playTone(220, 0, 0.2, 'sawtooth', 0.08);
+      const dots = document.getElementById('pinDots');
+      dots.classList.add('shake');
+      showToast('密码错误，请重试');
+      setTimeout(() => { dots.classList.remove('shake'); pinBuffer = ''; updatePinDots(); }, 360);
+    }
+  } else if (pinMode === 'set1') {
+    tempPin = pinBuffer;
+    pinMode = 'set2';
+    pinBuffer = '';
+    updatePinDots();
+    document.getElementById('lockTitle').textContent = '再次输入确认密码';
+  } else if (pinMode === 'set2') {
+    if (pinBuffer === tempPin) {
+      state.security.pin = tempPin;
+      state.security.isDefaultPin = false;
+      saveState();
+      pinMode = 'unlock';
+      document.getElementById('lockOverlay').classList.remove('open');
+      showToast('备用数字密码已更新');
+    } else {
+      showToast('两次输入不一致，请重新设置');
+      pinMode = 'set1';
+      pinBuffer = '';
+      updatePinDots();
+      document.getElementById('lockTitle').textContent = '设置 4 位备用密码';
+    }
+  }
+}
+
+/* =========================
+ * 13.5 iOS 原生后台通知队列同步（退出后台照常推送响铃）
+ * ========================= */
+function getLocalNotificationsPlugin() {
+  return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+}
+
+function combineDateAndTime(dateObj, hmStr) {
+  const [h, m] = (hmStr || '09:00').split(':').map(x => parseInt(x, 10) || 0);
+  const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), h, m, 0, 0);
+  return d;
+}
+
+function scheduleNativeSync() {
+  clearTimeout(nativeSyncTimer);
+  nativeSyncTimer = setTimeout(() => syncNativeAlarms(false), 500);
+}
+
+async function syncNativeAlarms(manual = false) {
+  const plugin = getLocalNotificationsPlugin();
+  if (!plugin) {
+    if (manual) showToast('浏览器不支持系统后台推送，请在 iPhone 安装 IPA 后使用');
+    return;
+  }
+  try {
+    let perm = await plugin.checkPermissions();
+    if (perm.display !== 'granted') {
+      perm = await plugin.requestPermissions();
+    }
+    if (perm.display !== 'granted') {
+      if (manual) showToast('请在 iPhone 设置 → 通知中允许卡管家 Pro 通知');
+      return;
+    }
+
+    const pending = await plugin.getPending();
+    if (pending && pending.notifications && pending.notifications.length > 0) {
+      await plugin.cancel({
+        notifications: pending.notifications.map(n => ({ id: n.id }))
+      });
+    }
+
+    const now = new Date();
+    const notifications = [];
+    let nid = 1001;
+
+    // 1. 信用卡还款提醒（还款当天 + 提前1天）
+    state.cards.forEach(c => {
+      if (c.alarmOn === false || c.paid) return;
+      const days = getDaysUntilDue(c.dueDay);
+      const dueDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+      [0, 1].forEach(adv => {
+        const targetDay = new Date(dueDate.getTime() - adv * 86400000);
+        const fireAt = combineDateAndTime(targetDay, c.alarmTime || '09:00');
+        if (fireAt > now) {
+          notifications.push({
+            id: nid++,
+            title: adv === 0 ? `⏰ 今日还款：${c.bank}` : `⏰ 明日还款提醒：${c.bank}`,
+            body: `尾号 ${c.last4} 本期应还 ¥${Number(c.amount).toFixed(2)}，请及时还款避免逾期`,
+            schedule: { at: fireAt, allowWhileIdle: true },
+            sound: 'default'
+          });
+        }
+      });
+    });
+
+    // 2. 生日提醒（支持提前多天）
+    state.birthdays.forEach(b => {
+      if (b.alarmOn === false) return;
+      const nextDate = getBirthdayNextDate(b);
+      (b.advanceDays && b.advanceDays.length ? b.advanceDays : [0]).forEach(adv => {
+        const targetDay = new Date(nextDate.getTime() - adv * 86400000);
+        const fireAt = combineDateAndTime(targetDay, b.alarmTime || '08:30');
+        if (fireAt > now) {
+          notifications.push({
+            id: nid++,
+            title: adv === 0 ? `🎂 ${b.name} 今天过生日！` : `🎂 ${b.name} 还有 ${adv} 天过生日`,
+            body: b.wish || '记得送上生日祝福！',
+            schedule: { at: fireAt, allowWhileIdle: true },
+            sound: 'default'
+          });
+        }
+      });
+    });
+
+    // 3. 重要事项提醒
+    state.events.forEach(e => {
+      if (e.alarmOn === false || e.done) return;
+      const nextDate = getEventNextDate(e);
+      const fireAt = combineDateAndTime(nextDate, e.alarmTime || '09:00');
+      if (fireAt > now) {
+        notifications.push({
+          id: nid++,
+          title: `📌 事项提醒：${e.title}`,
+          body: '您设定的重要事项已到提醒时间',
+          schedule: { at: fireAt, allowWhileIdle: true },
+          sound: 'default'
+        });
+      }
+    });
+
+    // iOS 最多支持 64 条待触发本地通知，按时间升序取最近 60 条
+    notifications.sort((a, b) => a.schedule.at.getTime() - b.schedule.at.getTime());
+    const batch = notifications.slice(0, 60);
+    if (batch.length > 0) {
+      await plugin.schedule({ notifications: batch });
+    }
+    if (manual) showToast(`已同步 ${batch.length} 条 iOS 后台推送通知`);
+  } catch (err) {
+    if (manual) showToast('同步通知失败：' + (err.message || '请检查系统通知权限'));
+  }
+}
+
+async function testBackgroundNotification() {
+  const plugin = getLocalNotificationsPlugin();
+  if (!plugin) {
+    showToast('当前为网页预览，5 秒后将演示前台响铃');
+    setTimeout(() => triggerTestAlarm('card'), 5000);
+    return;
+  }
+  try {
+    let perm = await plugin.checkPermissions();
+    if (perm.display !== 'granted') perm = await plugin.requestPermissions();
+    if (perm.display !== 'granted') return showToast('请先允许系统通知权限');
+    const fireAt = new Date(Date.now() + 5000);
+    await plugin.schedule({
+      notifications: [{
+        id: 9999,
+        title: '⏰ 卡管家 Pro 后台推送测试',
+        body: '恭喜！退出后台也能正常收到推送与响铃提醒',
+        schedule: { at: fireAt, allowWhileIdle: true },
+        sound: 'default'
+      }]
+    });
+    showToast('已预约 5 秒后推送，现在可立刻上滑退回桌面测试！');
+  } catch (err) {
+    showToast('测试推送失败');
+  }
+}
+
+/* =========================
+ * 12. 弹窗与全屏闹钟响铃控制
  * ========================= */
 function openModal(html) {
-  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalSheet').innerHTML = html;
   document.getElementById('modalBackdrop').classList.add('open');
 }
+
 function closeModal() {
   document.getElementById('modalBackdrop').classList.remove('open');
 }
 
 function triggerTestAlarm(type, id = null) {
-  let badge = '还款提醒', emoji = '⏰', title = '招商银行还款', sub = '本期应还 ¥6,420.50，请及时处理', sound = 'starlight';
+  let badge = '还款提醒', emoji = '⏰', title = '招商银行还款', sub = '本期应还 ¥6,420.50，请及时处理', sound = 'radar';
   if (type === 'card' && id) {
     const c = state.cards.find(x => x.id === id);
-    if (c) { title = `${c.bank} ••••${c.last4} 还款`; sub = `本期应还 ¥${c.amount}`; sound = c.sound || 'starlight'; }
+    if (c) { title = `${c.bank} ••••${c.last4} 还款`; sub = `本期应还 ¥${c.amount}`; sound = c.sound || 'radar'; }
   } else if (type === 'birthday') {
     const b = id ? state.birthdays.find(x => x.id === id) : state.birthdays[0];
     badge = '生日祝福'; emoji = '🎂';
     title = b ? `${b.name} 生日快乐` : '好友生日提醒';
     sub = b ? (b.wish || '记得送上生日祝福！') : '记得送上生日祝福！';
-    sound = (b && b.sound) || 'birthday';
+    sound = (b && b.sound) || 'playtime';
   } else if (type === 'event') {
     const e = id ? state.events.find(x => x.id === id) : state.events[0];
     badge = '重要事项'; emoji = '📌';
     title = e ? e.title : '重要事项提醒';
     sub = '您设定的定时事项已到提醒时间';
-    sound = (e && e.sound) || 'event';
+    sound = (e && e.sound) || 'beacon';
   }
   openAlarmOverlay(badge, emoji, title, sub, sound);
 }
 
 function openAlarmOverlay(badge, emoji, title, sub, sound) {
   const now = new Date();
+  lastAlarmContext = { badge, emoji, title, sub, sound };
   document.getElementById('alarmTypeBadge').textContent = badge;
   document.getElementById('alarmClockText').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   document.getElementById('alarmEmoji').textContent = emoji;
@@ -1439,168 +2351,26 @@ function openAlarmOverlay(badge, emoji, title, sub, sound) {
 function dismissAlarm(snooze) {
   clearInterval(alarmLoopTimer); alarmLoopTimer = null;
   document.getElementById('alarmOverlay').classList.remove('open');
-  if (snooze) showToast('已推迟 5 分钟后再次提醒');
-}
-
-/* =========================
- * 13. 高分屏手势密码锁（跨点自动连线）
- * ========================= */
-function lockApp() {
-  if (!state.security.enabled) return showToast('请先开启手势锁');
-  isUnlocked = false;
-  patternMode = 'unlock';
-  document.getElementById('lockTitle').textContent = '绘制手势密码解锁';
-  document.getElementById('lockHint').textContent = state.security.isDefault ? '默认轨迹：L 形 (1 → 4 → 7 → 8 → 9)' : '请绘制您的手势密码';
-  document.getElementById('cancelSetPatternBtn').style.display = 'none';
-  document.getElementById('lockOverlay').classList.add('open');
-  initLockCanvas();
-}
-
-function startSetPattern() {
-  patternMode = 'set1';
-  tempPattern = [];
-  document.getElementById('lockTitle').textContent = '绘制新手势密码';
-  document.getElementById('lockHint').textContent = '至少连接 4 个点';
-  document.getElementById('cancelSetPatternBtn').style.display = 'inline';
-  document.getElementById('lockOverlay').classList.add('open');
-  initLockCanvas();
-}
-
-function cancelPatternMode() {
-  document.getElementById('lockOverlay').classList.remove('open');
-  if (lockCleanup) { lockCleanup(); lockCleanup = null; }
-}
-
-function forgotPattern() {
-  state.security.pattern = [0, 3, 6, 7, 8];
-  state.security.isDefault = true;
-  saveState();
-  showToast('已重置为默认手势：1→4→7→8→9');
-  document.getElementById('lockHint').textContent = '默认轨迹：L 形 (1 → 4 → 7 → 8 → 9)';
-}
-
-function initLockCanvas() {
-  if (lockCleanup) { lockCleanup(); lockCleanup = null; }
-  const canvas = document.getElementById('lockCanvas');
-  const dpr = window.devicePixelRatio || 1;
-  const size = 290;
-  canvas.width = size * dpr; canvas.height = size * dpr;
-  canvas.style.width = size + 'px'; canvas.style.height = size + 'px';
-  const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
-
-  const pts = [];
-  const gap = 86, off = 59;
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) pts.push({ x: off + c * gap, y: off + r * gap });
-
-  let path = [], drawing = false, cur = null, error = false;
-
-  function draw() {
-    ctx.clearRect(0, 0, size, size);
-    const hide = state.security.hiddenTrack && patternMode === 'unlock' && !error;
-    if (!hide && path.length > 0) {
-      ctx.beginPath();
-      ctx.strokeStyle = error ? '#ef4444' : '#38bdf8';
-      ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.moveTo(pts[path[0]].x, pts[path[0]].y);
-      for (let i = 1; i < path.length; i++) ctx.lineTo(pts[path[i]].x, pts[path[i]].y);
-      if (drawing && cur) ctx.lineTo(cur.x, cur.y);
-      ctx.stroke();
+  if (snooze && lastAlarmContext) {
+    const ctx = { ...lastAlarmContext };
+    clearTimeout(snoozeTimer);
+    snoozeTimer = setTimeout(() => {
+      openAlarmOverlay(ctx.badge, ctx.emoji, ctx.title, ctx.sub, ctx.sound);
+    }, 5 * 60 * 1000);
+    const plugin = getLocalNotificationsPlugin();
+    if (plugin) {
+      plugin.schedule({
+        notifications: [{
+          id: 9988,
+          title: `⏰ 稍后提醒：${ctx.title}`,
+          body: ctx.sub,
+          schedule: { at: new Date(Date.now() + 5 * 60 * 1000), allowWhileIdle: true },
+          sound: 'default'
+        }]
+      }).catch(() => {});
     }
-    pts.forEach((p, idx) => {
-      const active = !hide && path.includes(idx);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 26, 0, Math.PI * 2);
-      ctx.strokeStyle = active ? (error ? '#ef4444' : '#38bdf8') : 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, active ? 10 : 7, 0, Math.PI * 2);
-      ctx.fillStyle = active ? (error ? '#ef4444' : '#38bdf8') : 'rgba(255,255,255,0.55)';
-      ctx.fill();
-    });
+    showToast('已推迟 5 分钟后再次提醒');
   }
-
-  function getPos(ev) {
-    const rect = canvas.getBoundingClientRect();
-    const t = ev.touches ? ev.touches[0] : ev;
-    return { x: t.clientX - rect.left, y: t.clientY - rect.top };
-  }
-
-  function addNode(idx) {
-    if (path.includes(idx)) return;
-    if (path.length > 0) {
-      const prev = path[path.length - 1];
-      const r1 = Math.floor(prev / 3), c1 = prev % 3;
-      const r2 = Math.floor(idx / 3), c2 = idx % 3;
-      if ((Math.abs(r2 - r1) === 2 && c1 === c2) || (Math.abs(c2 - c1) === 2 && r1 === r2) || (Math.abs(r2 - r1) === 2 && Math.abs(c2 - c1) === 2)) {
-        const mid = ((r1 + r2) / 2) * 3 + ((c1 + c2) / 2);
-        if (!path.includes(mid)) path.push(mid);
-      }
-    }
-    path.push(idx);
-  }
-
-  function hit(pos) {
-    pts.forEach((p, i) => {
-      if (Math.hypot(pos.x - p.x, pos.y - p.y) < 30) addNode(i);
-    });
-  }
-
-  function onStart(ev) { ev.preventDefault(); ensureAudio(); error = false; drawing = true; path = []; cur = getPos(ev); hit(cur); draw(); }
-  function onMove(ev) { if (!drawing) return; ev.preventDefault(); cur = getPos(ev); hit(cur); draw(); }
-  function onEnd() {
-    if (!drawing) return;
-    drawing = false; cur = null;
-    if (patternMode === 'unlock') {
-      if (path.join(',') === state.security.pattern.join(',')) {
-        playTone(784, 0, 0.14, 'sine', 0.12);
-        playTone(1046.5, 0.08, 0.2, 'sine', 0.12);
-        document.getElementById('lockOverlay').classList.remove('open');
-        isUnlocked = true;
-      } else {
-        error = true; draw();
-        playTone(220, 0, 0.2, 'sawtooth', 0.08);
-        canvas.classList.add('shake');
-        showToast('手势密码错误，请重试');
-        setTimeout(() => { canvas.classList.remove('shake'); error = false; path = []; draw(); }, 420);
-      }
-    } else if (patternMode === 'set1') {
-      if (path.length < 4) { showToast('请至少连接 4 个点'); path = []; draw(); return; }
-      tempPattern = [...path]; patternMode = 'set2'; path = []; draw();
-      document.getElementById('lockTitle').textContent = '再次绘制确认';
-    } else if (patternMode === 'set2') {
-      if (path.join(',') === tempPattern.join(',')) {
-        state.security.pattern = [...tempPattern];
-        state.security.isDefault = false;
-        saveState();
-        document.getElementById('lockOverlay').classList.remove('open');
-        showToast('新手势密码已生效');
-      } else {
-        showToast('两次绘制不一致，请重试');
-        patternMode = 'set1'; path = []; draw();
-        document.getElementById('lockTitle').textContent = '绘制新手势密码';
-      }
-    }
-  }
-
-  canvas.addEventListener('mousedown', onStart);
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onEnd);
-  canvas.addEventListener('touchstart', onStart, { passive: false });
-  canvas.addEventListener('touchmove', onMove, { passive: false });
-  canvas.addEventListener('touchend', onEnd);
-  canvas.addEventListener('touchcancel', onEnd);
-
-  lockCleanup = () => {
-    canvas.removeEventListener('mousedown', onStart);
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onEnd);
-    canvas.removeEventListener('touchstart', onStart);
-    canvas.removeEventListener('touchmove', onMove);
-    canvas.removeEventListener('touchend', onEnd);
-    canvas.removeEventListener('touchcancel', onEnd);
-  };
-  draw();
 }
 
 document.addEventListener('keydown', e => {
@@ -1622,36 +2392,37 @@ function checkRealTimeAlarms() {
   const todayISO = toISO(now);
 
   state.cards.forEach(c => {
-    if (!c.alarmOn || c.paid || c.alarmTime !== hm) return;
+    if (c.alarmOn === false || c.paid || c.alarmTime !== hm) return;
     if (getDaysUntilDue(c.dueDay) === 0) {
       const key = `card_${c.id}_${todayISO}_${hm}`;
       if (!triggeredAlarmKeys.has(key)) {
         triggeredAlarmKeys.add(key);
-        openAlarmOverlay('还款提醒', '⏰', `${c.bank} ••••${c.last4}`, `今日到期，应还 ¥${c.amount}`, c.sound || 'starlight');
+        openAlarmOverlay('还款提醒', '⏰', `${c.bank} ••••${c.last4}`, `今日到期，应还 ¥${c.amount}`, c.sound || 'radar');
       }
     }
   });
 
   state.birthdays.forEach(b => {
-    if (!b.alarmOn || b.alarmTime !== hm) return;
+    if (b.alarmOn === false || b.alarmTime !== hm) return;
     const days = diffDays(getBirthdayNextDate(b));
-    if ((b.advanceDays || [0]).includes(days)) {
+    const advList = b.advanceDays && b.advanceDays.length ? b.advanceDays : [0];
+    if (advList.includes(days)) {
       const key = `b_${b.id}_${todayISO}_${hm}`;
       if (!triggeredAlarmKeys.has(key)) {
         triggeredAlarmKeys.add(key);
-        openAlarmOverlay('生日祝福', '🎂', `${b.name} 生日提醒`, days === 0 ? (b.wish || '今天是寿星生日！') : `还有 ${days} 天过生日`, b.sound || 'birthday');
+        openAlarmOverlay('生日祝福', '🎂', `${b.name} 生日提醒`, days === 0 ? (b.wish || '今天是寿星生日！') : `还有 ${days} 天过生日`, b.sound || 'playtime');
       }
     }
   });
 
   state.events.forEach(e => {
-    if (!e.alarmOn || e.done || e.alarmTime !== hm) return;
+    if (e.alarmOn === false || e.done || e.alarmTime !== hm) return;
     const days = diffDays(getEventNextDate(e));
     if (days === 0) {
       const key = `e_${e.id}_${todayISO}_${hm}`;
       if (!triggeredAlarmKeys.has(key)) {
         triggeredAlarmKeys.add(key);
-        openAlarmOverlay('重要事项', '📌', e.title, '已到达设定的提醒时间', e.sound || 'event');
+        openAlarmOverlay('重要事项', '📌', e.title, '已到达设定的提醒时间', e.sound || 'beacon');
       }
     }
   });
@@ -1659,14 +2430,29 @@ function checkRealTimeAlarms() {
 
 function updateClock() {
   const n = new Date();
+  const hm = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
   const el = document.getElementById('statusTime');
-  if (el) el.textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  if (el) el.textContent = hm;
+  const bigTime = document.getElementById('lockBigTime');
+  if (bigTime) bigTime.textContent = hm;
+  const lockDate = document.getElementById('lockDateText');
+  if (lockDate) {
+    const wdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+    lockDate.textContent = `${n.getMonth()+1}月${n.getDate()}日 ${wdays[n.getDay()]} · ${getLunarFullLabel(n).replace('农历 ','')}`;
+  }
   checkRealTimeAlarms();
 }
 detectNativeIOS();
 updateClock();
 setInterval(updateClock, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    updateClock();
+    render();
+  }
+});
 render();
+syncNativeAlarms(false);
 if (state.security.enabled) lockApp();
 </script>
 </body>
