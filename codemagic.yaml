@@ -1,48 +1,203 @@
 workflows:
   ios-unsigned-ipa:
-    name: Build Unsigned iOS IPA (iPhone 14 Pro Max · iOS 16.5)
-    instance_type: mac_mini_m2
+    name: Build CardGuardPro Unsigned iOS IPA (iOS 16.5)
     max_build_duration: 30
+    instance_type: mac_mini_m2
     environment:
       node: 20
       xcode: latest
+      cocoapods: default
     scripts:
-      - name: Prepare Web Assets & Capacitor iOS Project
+      - name: Prepare Web Assets & Process Audio Ringtones
         script: |
-          mkdir -p www
+          set -e
+          mkdir -p www/sounds native_sounds
           cp credit_card_alarm_app.html www/index.html
+
+          python3 - << 'PYEOF'
+          import os
+          import json
+          import math
+          import wave
+          import struct
+          import shutil
+          import subprocess
+
+          # 1. 生成默认 28 秒兜底后台铃声 alarm_ring.wav（单声道 44.1kHz 16-bit PCM）
+          def generate_default_wav(out_path):
+              sr = 44100
+              cycle_sec = 2.0
+              cycles = 14  # 共 28 秒，安全低于 iOS 30 秒通知音频上限
+              notes = [
+                  (0.00, 0.22, 880.00),
+                  (0.20, 0.22, 1108.73),
+                  (0.40, 0.28, 1318.51),
+                  (0.72, 0.35, 1760.00),
+                  (1.18, 0.22, 1318.51),
+                  (1.42, 0.38, 1760.00),
+              ]
+              cycle_samples = int(sr * cycle_sec)
+              buf = [0.0] * cycle_samples
+              for start, dur, freq in notes:
+                  s0 = int(start * sr)
+                  n = int(dur * sr)
+                  for i in range(n):
+                      idx = s0 + i
+                      if idx >= cycle_samples:
+                          break
+                      t = i / sr
+                      env = min(1.0, i / (0.015 * sr)) * math.exp(-3.6 * t / dur)
+                      val = (0.65 * math.sin(2 * math.pi * freq * t) +
+                             0.25 * math.sin(2 * math.pi * freq * 2 * t)) * env * 0.42
+                      buf[idx] = max(-0.95, min(0.95, buf[idx] + val))
+
+              pcm_cycle = struct.pack('<' + 'h' * cycle_samples, *[int(x * 32767) for x in buf])
+              with wave.open(out_path, 'wb') as wf:
+                  wf.setnchannels(1)
+                  wf.setsampwidth(2)
+                  wf.setframerate(sr)
+                  for _ in range(cycles):
+                      wf.writeframes(pcm_cycle)
+
+          default_wav = 'native_sounds/alarm_ring.wav'
+          generate_default_wav(default_wav)
+
+          # 2. 裁剪原生 WAV 至 28.5 秒以内并加 0.3 秒柔和淡出，防止超过 30 秒被 iOS 静音
+          def trim_and_fade_wav(src_wav, dst_wav, max_sec=28.5):
+              with wave.open(src_wav, 'rb') as rf:
+                  params = rf.getparams()
+                  sr = rf.getframerate()
+                  ch = rf.getnchannels()
+                  sw = rf.getsampwidth()
+                  max_frames = int(sr * max_sec)
+                  total_frames = min(rf.getnframes(), max_frames)
+                  raw = rf.readframes(total_frames)
+
+              if sw == 2 and total_frames > 0:
+                  total_samples = total_frames * ch
+                  samples = list(struct.unpack('<' + 'h' * total_samples, raw))
+                  fade_frames = min(int(sr * 0.3), total_frames // 4)
+                  start_frame = total_frames - fade_frames
+                  for f in range(fade_frames):
+                      scale = 1.0 - (f / float(max(1, fade_frames)))
+                      base = (start_frame + f) * ch
+                      for c in range(ch):
+                          samples[base + c] = int(samples[base + c] * scale)
+                  raw = struct.pack('<' + 'h' * total_samples, *samples)
+
+              with wave.open(dst_wav, 'wb') as wf:
+                  wf.setparams(params)
+                  wf.writeframes(raw)
+
+          # 3. 扫描仓库 sounds/ 目录，输出前台 Web 音频 + manifest.json + 后台原生 WAV
+          manifest = []
+          supported = ('.mp3', '.m4a', '.m4r', '.wav', '.aac', '.caf')
+          if os.path.isdir('sounds'):
+              files = sorted([
+                  f for f in os.listdir('sounds')
+                  if not f.startswith('.') and f.lower().endswith(supported)
+              ])
+              for idx, fname in enumerate(files, 1):
+                  src = os.path.join('sounds', fname)
+                  ext = os.path.splitext(fname)[1].lower()
+                  # 前台 WKWebView 统一使用 ASCII 文件名并将 .m4r 映射为 .m4a，防止中文名或后缀无法播放
+                  web_ext = '.m4a' if ext == '.m4r' else ext
+                  safe_web = f'custom_snd_{idx:02d}{web_ext}'
+                  shutil.copy2(src, os.path.join('www/sounds', safe_web))
+
+                  base_name = os.path.splitext(fname)[0]
+                  safe_wav = f'custom_snd_{idx:02d}.wav'
+                  out_wav = os.path.join('native_sounds', safe_wav)
+                  raw_tmp = f'/tmp/raw_snd_{idx:02d}.wav'
+                  conv_src = src
+                  if ext == '.m4r':
+                      conv_src = f'/tmp/in_snd_{idx:02d}.m4a'
+                      shutil.copy2(src, conv_src)
+
+                  try:
+                      subprocess.run(
+                          ['afconvert', '-f', 'WAVE', '-d', 'LEI16@44100', '-c', '1', conv_src, raw_tmp],
+                          check=True
+                      )
+                      trim_and_fade_wav(raw_tmp, out_wav, max_sec=28.5)
+                  except Exception as exc:
+                      print(f'Warn: afconvert failed for {fname} ({exc}), using fallback alarm_ring.wav')
+                      shutil.copy2(default_wav, out_wav)
+
+                  manifest.append({
+                      'name': base_name,
+                      'file': fname,
+                      'url': f'sounds/{safe_web}',
+                      'wav': safe_wav
+                  })
+
+          with open('www/sounds/manifest.json', 'w', encoding='utf-8') as fp:
+              json.dump(manifest, fp, ensure_ascii=False, indent=2)
+
+          print(f'Processed {len(manifest)} custom ringtone(s).')
+          PYEOF
+
+      - name: Initialize Capacitor iOS Project & Plugins
+        script: |
+          set -e
+          rm -rf node_modules ios package.json package-lock.json capacitor.config.json capacitor.config.ts
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/local-notifications@6 @capgo/capacitor-native-biometric@6
+          npm install --legacy-peer-deps \
+            @capacitor/core@6 \
+            @capacitor/cli@6 \
+            @capacitor/ios@6 \
+            @capacitor/local-notifications@6 \
+            capacitor-native-biometric
+
           npx cap init "卡管家Pro" "com.cardguard.pro" --web-dir www
-          npx cap add ios || true
-          # 适配 iOS 15.0+ 部署目标，避免 CocoaPods 版本冲突
-          sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/g" ios/App/Podfile || true
-          # 适配 iOS 16.5 灵动岛、全屏状态栏与 Face ID 面容识别权限说明
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 卡管家Pro" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" ios/App/App/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 使用面容 ID 快速安全地解锁卡管家 Pro" ios/App/App/Info.plist || true
+          npx cap add ios
+
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 卡管家Pro" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 卡管家Pro" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string message" "$PLIST" || true
+
           npx cap sync ios
 
-      - name: Build Unsigned App & Package IPA
+      - name: Build Unsigned iOS App & Package IPA
         script: |
+          set -e
           cd ios/App
-          xcodebuild clean -workspace App.xcworkspace -scheme App -configuration Release || true
-          xcodebuild -workspace App.xcworkspace \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            -derivedDataPath build
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              -derivedDataPath build
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              -derivedDataPath build
+          fi
+
           rm -rf Payload ../../CardGuardPro-unsigned.ipa
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/App.app Payload/
-          # 生成 12 秒内置雷达风格原生 .wav 闹钟铃声，确保 iOS 后台推送必定响铃
-          python3 -c "import wave,struct,math; sr=22050; n=int(sr*12.0); notes=[(1174.66,0.0),(1318.51,0.15),(1174.66,0.3),(1318.51,0.45),(1174.66,0.9),(1318.51,1.05),(1174.66,1.2),(1318.51,1.35)]; wf=wave.open('Payload/App.app/alarm_ring.wav','w'); wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); buf=bytearray(); [buf.extend(struct.pack('<h',max(-32767,min(32767,int(sum(0.55*math.sin(math.pi*(i/sr%2.0-st)/0.12)*(math.sin(2*math.pi*f*(i/sr%2.0-st))+0.35*math.sin(4*math.pi*f*(i/sr%2.0-st))) for f,st in notes if 0.0<=(i/sr%2.0-st)<0.12)*32767))))) for i in range(n)]; wf.writeframes(buf); wf.close()"
-          ls -lh Payload/App.app/alarm_ring.wav
+
+          # 将默认铃声与所有转码后的自定义原生 WAV 直接注入 App.app 根目录，确保锁屏推送 100% 识别
+          cp ../../native_sounds/*.wav Payload/App.app/
+          ls -lh Payload/App.app/*.wav
+
           zip -r ../../CardGuardPro-unsigned.ipa Payload
           ls -lh ../../CardGuardPro-unsigned.ipa
+
     artifacts:
       - CardGuardPro-unsigned.ipa
