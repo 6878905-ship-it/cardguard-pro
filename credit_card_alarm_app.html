@@ -673,6 +673,84 @@
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
     }
 
+    /* 提前提醒天数与每月多日选择网格 */
+    .adv-custom-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .adv-custom-row .input {
+      flex: 1;
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 14px;
+    }
+    .day-pick-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .day-pick-btn {
+      height: 36px;
+      border-radius: 10px;
+      border: 0.5px solid rgba(60, 60, 67, 0.16);
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .day-pick-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 122, 255, 0.25);
+    }
+    .day-pick-btn:active { opacity: 0.72; }
+
+    /* 邮箱联网状态条与桥接代码预览框 */
+    .net-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-card);
+      font-size: 12.5px;
+    }
+    .net-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .net-dot.online { background: var(--green); box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.2); }
+    .net-dot.offline { background: var(--red); box-shadow: 0 0 0 3px rgba(255, 59, 48, 0.2); }
+    .code-box {
+      background: #0F172A;
+      color: #E2E8F0;
+      border-radius: 12px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 280px;
+      white-space: pre;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
     /* 空状态 */
     .empty-state {
       text-align: center;
@@ -755,8 +833,7 @@
     }
 
     .hero-sub-tile {
-      background: rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px);
+      background: rgba(255, 255, 255, 0.16);
       border: 0.5px solid rgba(255, 255, 255, 0.22);
       border-radius: 13px;
       padding: 9px 11px;
@@ -904,7 +981,6 @@
       font-weight: 700;
       white-space: nowrap;
       flex-shrink: 0;
-      backdrop-filter: blur(6px);
     }
     .cc-status-normal { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
     .cc-status-urgent { background: #FEF3C7; color: #92400E; }
@@ -955,8 +1031,7 @@
       align-items: center;
       gap: 3px;
       border: 0.5px solid rgba(255, 255, 255, 0.45);
-      background: rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(8px);
+      background: rgba(255, 255, 255, 0.24);
       color: #FFFFFF;
       font-size: 12px;
       font-weight: 700;
@@ -1755,6 +1830,18 @@
       ]
     };
 
+    const MAIL_PROVIDERS = [
+      { id: 'qq', name: 'QQ 邮箱', host: 'imap.qq.com', port: 993, tip: '在 QQ 邮箱网页版「设置 → 账户」开启 IMAP 并获取 16 位授权码' },
+      { id: '163', name: '163 邮箱', host: 'imap.163.com', port: 993, tip: '在 163 邮箱「设置 → POP3/SMTP/IMAP」开启 IMAP 并新增客户端授权密码' },
+      { id: '126', name: '126 邮箱', host: 'imap.126.com', port: 993, tip: '在 126 邮箱安全设置中开启 IMAP 服务并生成授权密码' },
+      { id: 'gmail', name: 'Gmail', host: 'imap.gmail.com', port: 993, tip: '需开启 Google 两步验证并创建「应用专用密码」' },
+      { id: 'outlook', name: 'Outlook / Hotmail', host: 'outlook.office365.com', port: 993, tip: '填写微软邮箱地址与对应授权密码或 OAuth 桥接令牌' },
+      { id: 'custom', name: '自定义 IMAP', host: '', port: 993, tip: '自定义企业邮箱或私有邮局 IMAP 服务器地址与端口' }
+    ];
+
+    const CARD_ADV_PRESETS = [0, 1, 2, 3, 5, 7, 10, 15];
+    const BDAY_ADV_PRESETS = [0, 1, 2, 3, 5, 7, 15];
+
     /* 统一 iOS SF Symbols 风格矢量 SVG 图标集 */
     function iosIcon(name, size = 18, filled = false) {
       const s = size;
@@ -1880,7 +1967,16 @@
           advanceDays: [3, 1, 0],
           ringtoneDrawerOpen: false,
           billApiUrl: '',
-          billApiToken: ''
+          billApiToken: '',
+          mailSyncMode: 'imap_bridge',
+          mailProvider: 'qq',
+          mailHost: 'imap.qq.com',
+          mailPort: 993,
+          mailAccount: '',
+          mailAuthCode: '',
+          mailKeyword: '账单',
+          mailAutoSync: false,
+          mailLastSync: ''
         },
         cards: [
           {
@@ -1893,6 +1989,7 @@
             amount: 4680.5,
             limit: 50000,
             remindTime: '09:00',
+            advanceDays: [3, 1, 0],
             ringtone: 'featured_rhythm',
             paidMonths: []
           },
@@ -1906,6 +2003,7 @@
             amount: 1850,
             limit: 30000,
             remindTime: '09:30',
+            advanceDays: [5, 2, 0],
             ringtone: 'radar',
             paidMonths: []
           },
@@ -1919,6 +2017,7 @@
             amount: 920.8,
             limit: 20000,
             remindTime: '08:30',
+            advanceDays: [3, 1, 0],
             ringtone: 'featured_piano',
             paidMonths: [ym]
           }
@@ -1937,6 +2036,7 @@
             month: 8,
             day: 15,
             remindTime: '09:00',
+            advanceDays: [3, 1, 0],
             ringtone: 'featured_piano',
             note: '提前订蛋糕与鲜花'
           }
@@ -1948,6 +2048,7 @@
             date: formatDateKey(nextWeek),
             time: '10:00',
             repeat: 'monthly',
+            monthDays: [1, 15],
             ringtone: 'radar',
             enabled: true,
             note: '避免账户余额不足'
@@ -1981,6 +2082,7 @@
     let isLocked = false;
     let pinBuffer = '';
     let currentAlarmCtx = null;
+    let isMailSyncing = false;
 
     let bundledSounds = [];
     let bundledSoundsLoaded = false;
@@ -2212,6 +2314,46 @@
       return Array.isArray(card.paidMonths) && card.paidMonths.includes(ym);
     }
 
+    function normalizeAdvDays(arr, fallback) {
+      if (Array.isArray(arr) && arr.length) {
+        const clean = Array.from(new Set(arr.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 30))).sort((a, b) => b - a);
+        if (clean.length) return clean;
+      }
+      return fallback;
+    }
+
+    function getCardAdvanceDays(card) {
+      return normalizeAdvDays(card && card.advanceDays, [3, 1, 0]);
+    }
+
+    function getBirthdayAdvanceDays(b) {
+      return normalizeAdvDays(b && b.advanceDays, [1, 0]);
+    }
+
+    function formatAdvanceDaysShort(days) {
+      const list = normalizeAdvDays(days, [0]);
+      const adv = list.filter(d => d > 0);
+      const hasToday = list.includes(0);
+      if (!adv.length) return '当天提醒';
+      const advStr = `提前${adv.join('/')}天`;
+      return hasToday ? `${advStr}+当天` : advStr;
+    }
+
+    function getEventMonthDays(ev) {
+      if (ev && Array.isArray(ev.monthDays) && ev.monthDays.length) {
+        const clean = Array.from(new Set(ev.monthDays.map(Number).filter(n => !isNaN(n) && n >= 1 && n <= 31))).sort((a, b) => a - b);
+        if (clean.length) return clean;
+      }
+      const parts = String((ev && ev.date) || todayKey()).split('-').map(Number);
+      return [Math.min(31, Math.max(1, parts[2] || 1))];
+    }
+
+    function formatMonthDaysLabel(days) {
+      const list = Array.isArray(days) && days.length ? days : [1];
+      if (list.length <= 5) return `每月${list.join('/')}日`;
+      return `每月${list.slice(0, 4).join('/')}日等${list.length}天`;
+    }
+
     function getNextDueDate(card) {
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -2272,12 +2414,19 @@
         return { date: nextDt, diff: delta, expired: false, repeatLabel: `每周${wNames[wday]}` };
       }
       if (ev.repeat === 'monthly') {
-        let dt = new Date(today.getFullYear(), today.getMonth(), Math.min(bd, daysInMonth(today.getFullYear(), today.getMonth() + 1)));
-        if (dt < today) {
-          const nm = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-          dt = new Date(nm.getFullYear(), nm.getMonth(), Math.min(bd, daysInMonth(nm.getFullYear(), nm.getMonth() + 1)));
+        const days = getEventMonthDays(ev);
+        const candidates = [];
+        for (let mOff = 0; mOff <= 1; mOff++) {
+          const ref = new Date(today.getFullYear(), today.getMonth() + mOff, 1);
+          const maxD = daysInMonth(ref.getFullYear(), ref.getMonth() + 1);
+          days.forEach(d => {
+            const dt = new Date(ref.getFullYear(), ref.getMonth(), Math.min(d, maxD));
+            if (dt >= today) candidates.push(dt);
+          });
         }
-        return { date: dt, diff: diffDaysFromToday(dt), expired: false, repeatLabel: `每月${bd}日` };
+        candidates.sort((a, b) => a - b);
+        const nextDt = candidates[0] || today;
+        return { date: nextDt, diff: diffDaysFromToday(nextDt), expired: false, repeatLabel: formatMonthDaysLabel(days) };
       }
       if (ev.repeat === 'yearly') {
         let dt = new Date(today.getFullYear(), bm - 1, Math.min(bd, daysInMonth(today.getFullYear(), bm)));
@@ -2301,7 +2450,8 @@
         return date.getDay() === base.getDay();
       }
       if (ev.repeat === 'monthly') {
-        return date.getDate() === Math.min(bd, daysInMonth(date.getFullYear(), date.getMonth() + 1));
+        const maxD = daysInMonth(date.getFullYear(), date.getMonth() + 1);
+        return getEventMonthDays(ev).some(d => date.getDate() === Math.min(d, maxD));
       }
       if (ev.repeat === 'yearly') {
         return (date.getMonth() + 1) === bm && date.getDate() === Math.min(bd, daysInMonth(date.getFullYear(), bm));
@@ -2775,13 +2925,12 @@
 
         const nowMs = Date.now();
         const jobs = [];
-        const advDays = Array.from(new Set(state.settings.advanceDays || [3, 1, 0]));
 
         state.cards.forEach(c => {
           if (isCardPaid(c)) return;
           const due = getNextDueDate(c);
           const [hh, mm] = String(c.remindTime || '09:00').split(':').map(Number);
-          advDays.forEach(adv => {
+          getCardAdvanceDays(c).forEach(adv => {
             const dt = new Date(due.getFullYear(), due.getMonth(), due.getDate() - adv, hh || 9, mm || 0, 0);
             if (dt.getTime() > nowMs + 5000) {
               jobs.push({
@@ -2797,13 +2946,14 @@
         state.birthdays.forEach(b => {
           const dtBase = getNextBirthdayDate(b);
           const [hh, mm] = String(b.remindTime || '09:00').split(':').map(Number);
-          [1, 0].forEach(adv => {
+          getBirthdayAdvanceDays(b).forEach(adv => {
             const dt = new Date(dtBase.getFullYear(), dtBase.getMonth(), dtBase.getDate() - adv, hh || 9, mm || 0, 0);
             if (dt.getTime() > nowMs + 5000) {
+              const dayWord = adv === 0 ? '就是今天' : adv === 1 ? '就在明天' : `还有 ${adv} 天`;
               jobs.push({
                 at: dt.getTime(),
-                title: `${b.name} 的生日${adv === 0 ? '就是今天' : '就在明天'}`,
-                body: b.note || '别忘了送上生日祝福哦',
+                title: `${b.name} 的生日${dayWord}`,
+                body: b.note || '别忘了提前准备礼物与祝福哦',
                 sound: getNativeSoundFile(b.ringtone || state.settings.defaultRingtone)
               });
             }
@@ -2812,9 +2962,33 @@
 
         state.events.forEach(ev => {
           if (!ev.enabled) return;
+          const [hh, mm] = String(ev.time || '09:00').split(':').map(Number);
+          const snd = getNativeSoundFile(ev.ringtone || state.settings.defaultRingtone);
+          if (ev.repeat === 'monthly') {
+            const nowDt = new Date();
+            const seenKeys = new Set();
+            const days = getEventMonthDays(ev);
+            for (let mOff = 0; mOff <= 1; mOff++) {
+              const ref = new Date(nowDt.getFullYear(), nowDt.getMonth() + mOff, 1);
+              const maxD = daysInMonth(ref.getFullYear(), ref.getMonth() + 1);
+              days.forEach(d => {
+                const dt = new Date(ref.getFullYear(), ref.getMonth(), Math.min(d, maxD), hh || 9, mm || 0, 0);
+                const k = formatDateKey(dt);
+                if (!seenKeys.has(k) && dt.getTime() > nowMs + 5000 && dt.getTime() <= nowMs + 36 * 86400000) {
+                  seenKeys.add(k);
+                  jobs.push({
+                    at: dt.getTime(),
+                    title: ev.title,
+                    body: ev.note || `${formatMonthDaysLabel(days)}定时提醒`,
+                    sound: snd
+                  });
+                }
+              });
+            }
+            return;
+          }
           const occ = getEventOccurrenceInfo(ev);
           if (occ.expired) return;
-          const [hh, mm] = String(ev.time || '09:00').split(':').map(Number);
           const dt = new Date(occ.date.getFullYear(), occ.date.getMonth(), occ.date.getDate(), hh || 9, mm || 0, 0);
           if (dt.getTime() <= nowMs + 5000 && ev.repeat === 'daily') {
             dt.setDate(dt.getDate() + 1);
@@ -2824,7 +2998,7 @@
               at: dt.getTime(),
               title: ev.title,
               body: ev.note || `${occ.repeatLabel}定时提醒`,
-              sound: getNativeSoundFile(ev.ringtone || state.settings.defaultRingtone)
+              sound: snd
             });
           }
         });
@@ -2861,23 +3035,31 @@
       const dayKey = todayKey();
       if (triggeredMinuteCache.size > 120) triggeredMinuteCache.clear();
 
-      const dueToday = state.cards.find(c => !isCardPaid(c) && formatDateKey(getNextDueDate(c)) === dayKey && c.remindTime === hm);
-      if (dueToday) {
-        const key = `card_${dueToday.id}_${dayKey}_${hm}`;
-        if (!triggeredMinuteCache.has(key)) {
-          triggeredMinuteCache.add(key);
-          triggerAlarmOverlay(`${dueToday.bank} 今日还款`, `尾号 ${dueToday.last4}，应还 ¥${formatMoney(dueToday.amount)}`, dueToday.ringtone);
-          return;
+      for (const c of state.cards) {
+        if (isCardPaid(c) || c.remindTime !== hm) continue;
+        const diff = diffDaysFromToday(getNextDueDate(c));
+        if (getCardAdvanceDays(c).includes(diff)) {
+          const key = `card_${c.id}_${dayKey}_${hm}`;
+          if (!triggeredMinuteCache.has(key)) {
+            triggeredMinuteCache.add(key);
+            const title = diff === 0 ? `${c.bank} 今日还款` : `${c.bank} 还有 ${diff} 天还款`;
+            triggerAlarmOverlay(title, `尾号 ${c.last4}，应还 ¥${formatMoney(c.amount)}`, c.ringtone);
+            return;
+          }
         }
       }
 
-      const bdayToday = state.birthdays.find(b => formatDateKey(getNextBirthdayDate(b)) === dayKey && b.remindTime === hm);
-      if (bdayToday) {
-        const key = `bday_${bdayToday.id}_${dayKey}_${hm}`;
-        if (!triggeredMinuteCache.has(key)) {
-          triggeredMinuteCache.add(key);
-          triggerAlarmOverlay(`${bdayToday.name} 生日快乐`, bdayToday.note || '今天是 TA 的生日，记得送祝福！', bdayToday.ringtone);
-          return;
+      for (const b of state.birthdays) {
+        if (b.remindTime !== hm) continue;
+        const diff = diffDaysFromToday(getNextBirthdayDate(b));
+        if (getBirthdayAdvanceDays(b).includes(diff)) {
+          const key = `bday_${b.id}_${dayKey}_${hm}`;
+          if (!triggeredMinuteCache.has(key)) {
+            triggeredMinuteCache.add(key);
+            const title = diff === 0 ? `${b.name} 生日快乐` : `${b.name} 生日还有 ${diff} 天`;
+            triggerAlarmOverlay(title, b.note || (diff === 0 ? '今天是 TA 的生日，记得送祝福！' : '提前准备礼物与祝福吧！'), b.ringtone);
+            return;
+          }
         }
       }
 
@@ -2892,7 +3074,7 @@
     }
 
     /* ================================================================
-     * 6. 账单智能识别与导入
+     * 6. 账单智能识别、邮箱联网同步与桥接导入
      * ================================================================ */
     function parseBillText(content) {
       if (!content) return null;
@@ -2941,6 +3123,7 @@
           amount: parsed.amount || 0,
           limit: Math.max(20000, Math.ceil((parsed.amount || 10000) / 10000) * 15000),
           remindTime: '09:00',
+          advanceDays: [3, 1, 0],
           ringtone: state.settings.defaultRingtone || 'radar',
           paidMonths: []
         });
@@ -2981,39 +3164,221 @@
       applyParsedBill(parseBillText(sample));
     }
 
-    async function syncBillApi() {
+    async function syncBillApi(silent = false) {
+      if (isMailSyncing) return;
+      saveMailApiSettings(true);
       const url = (state.settings.billApiUrl || '').trim();
-      if (!url) {
-        showToast('请先填写账单同步 JSON 接口地址');
+      const mode = state.settings.mailSyncMode || 'imap_bridge';
+      if (!navigator.onLine) {
+        if (!silent) showToast('当前网络已断开，请检查 Wi-Fi 或蜂窝数据');
         return;
       }
+      if (!url) {
+        if (!silent) showToast(mode === 'imap_bridge' ? '请先填写邮箱云端桥接服务地址' : '请先填写账单同步 JSON 接口地址');
+        return;
+      }
+      if (mode === 'imap_bridge' && (!(state.settings.mailAccount || '').trim() || !(state.settings.mailAuthCode || '').trim())) {
+        if (!silent) showToast('请先填写邮箱账号与 IMAP 授权码');
+        return;
+      }
+      isMailSyncing = true;
+      if (!silent && currentTab === 'mail') render();
+
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 14000) : null;
       try {
-        const headers = {};
+        const headers = { Accept: 'application/json' };
         if (state.settings.billApiToken) headers.Authorization = `Bearer ${state.settings.billApiToken}`;
-        const res = await fetch(url, { headers });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const fetchOpts = { method: mode === 'imap_bridge' ? 'POST' : 'GET', headers };
+        if (ctrl) fetchOpts.signal = ctrl.signal;
+        if (mode === 'imap_bridge') {
+          headers['Content-Type'] = 'application/json';
+          fetchOpts.body = JSON.stringify({
+            provider: state.settings.mailProvider || 'qq',
+            host: state.settings.mailHost || 'imap.qq.com',
+            port: Number(state.settings.mailPort) || 993,
+            email: (state.settings.mailAccount || '').trim(),
+            authCode: (state.settings.mailAuthCode || '').trim(),
+            keyword: (state.settings.mailKeyword || '账单').trim()
+          });
+        }
+        const res = await fetch(url, fetchOpts);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const items = Array.isArray(data) ? data : (Array.isArray(data.bills) ? data.bills : []);
+        const items = Array.isArray(data)
+          ? data
+          : (Array.isArray(data.bills) ? data.bills
+            : (Array.isArray(data.emails) ? data.emails
+              : (Array.isArray(data.data) ? data.data : [])));
         let okCount = 0;
         items.forEach(item => {
-          const parsed = typeof item === 'string'
-            ? parseBillText(item)
-            : { bank: item.bank || '信用卡账单', last4: String(item.last4 || ''), amount: Number(item.amount) || 0, dueDay: Number(item.dueDay) || 20 };
+          let parsed = null;
+          if (typeof item === 'string') {
+            parsed = parseBillText(item);
+          } else if (item && (item.body || item.text || item.content || item.subject)) {
+            parsed = parseBillText(`${item.subject || ''} ${item.body || item.text || item.content || ''}`);
+          } else if (item && typeof item === 'object') {
+            parsed = {
+              bank: item.bank || '信用卡账单',
+              last4: String(item.last4 || ''),
+              amount: Number(item.amount) || 0,
+              dueDay: Number(item.dueDay) || 20
+            };
+          }
           if (applyParsedBill(parsed, true)) okCount++;
         });
+        state.settings.mailLastSync = `${todayKey()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
         saveState(true);
-        render();
-        showToast(okCount ? `同步完成，已更新 ${okCount} 条账单` : '接口已连通，未发现新账单');
+        if (!silent) {
+          showToast(okCount ? `联网同步成功，已更新 ${okCount} 条账单` : '已联网拉取邮箱，暂未发现新账单');
+        }
       } catch (e) {
-        showToast('同步失败，请检查接口地址与网络');
+        if (!silent) {
+          if (e && e.name === 'AbortError') showToast('联网超时（14 秒），请检查服务器地址是否可达');
+          else if (String(e && e.message || '').startsWith('HTTP ')) showToast(`服务器返回错误（${e.message}），请检查账号/令牌`);
+          else showToast('连接失败：请确认桥接服务已启动并允许跨域访问');
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+        isMailSyncing = false;
+        if (currentTab === 'mail') render();
       }
     }
 
-    function saveMailApiSettings() {
-      state.settings.billApiUrl = (document.getElementById('billApiUrl').value || '').trim();
-      state.settings.billApiToken = (document.getElementById('billApiToken').value || '').trim();
+    async function testMailConnection() {
+      saveMailApiSettings(true);
+      const url = (state.settings.billApiUrl || '').trim();
+      if (!navigator.onLine) { showToast('当前处于离线状态'); return; }
+      if (!url) { showToast('请先填写联网接口/桥接地址'); return; }
+      showToast('正在测试服务器连通性...');
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+      try {
+        const headers = {};
+        if (state.settings.billApiToken) headers.Authorization = `Bearer ${state.settings.billApiToken}`;
+        const opts = { method: 'GET', headers };
+        if (ctrl) opts.signal = ctrl.signal;
+        const res = await fetch(url, opts);
+        showToast(res.ok ? `服务器连通正常（HTTP ${res.status}）` : `已连通服务器（返回 HTTP ${res.status}）`);
+      } catch (e) {
+        showToast(e && e.name === 'AbortError' ? '连接超时，请核对地址与端口' : '无法连通目标地址，请检查网络或跨域配置');
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    function saveMailApiSettings(silent = false) {
+      const urlEl = document.getElementById('billApiUrl');
+      const tokenEl = document.getElementById('billApiToken');
+      const accEl = document.getElementById('mailAccount');
+      const authEl = document.getElementById('mailAuthCode');
+      const hostEl = document.getElementById('mailHost');
+      const portEl = document.getElementById('mailPort');
+      const kwEl = document.getElementById('mailKeyword');
+      if (urlEl) state.settings.billApiUrl = (urlEl.value || '').trim();
+      if (tokenEl) state.settings.billApiToken = (tokenEl.value || '').trim();
+      if (accEl) state.settings.mailAccount = (accEl.value || '').trim();
+      if (authEl) state.settings.mailAuthCode = (authEl.value || '').trim();
+      if (hostEl) state.settings.mailHost = (hostEl.value || '').trim();
+      if (portEl) state.settings.mailPort = Math.max(1, Number(portEl.value) || 993);
+      if (kwEl) state.settings.mailKeyword = (kwEl.value || '账单').trim();
       saveState(false);
-      showToast('已保存账单接口配置');
+      if (!silent) showToast('已保存邮箱联网配置');
+    }
+
+    function switchMailSyncMode(mode) {
+      saveMailApiSettings(true);
+      state.settings.mailSyncMode = mode;
+      saveState(false);
+      render();
+    }
+
+    function onMailProviderChange(pid) {
+      saveMailApiSettings(true);
+      const p = MAIL_PROVIDERS.find(x => x.id === pid) || MAIL_PROVIDERS[0];
+      state.settings.mailProvider = p.id;
+      if (p.host) state.settings.mailHost = p.host;
+      state.settings.mailPort = p.port || 993;
+      saveState(false);
+      render();
+    }
+
+    async function pasteFromClipboardToMail() {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          const txt = await navigator.clipboard.readText();
+          if (txt && txt.trim()) {
+            const box = document.getElementById('mailPasteText');
+            if (box) box.value = txt.trim();
+            applyParsedBill(parseBillText(txt.trim()));
+            return;
+          }
+        }
+        showToast('请在上方文本框长按选择「粘贴」，再点识别导入');
+      } catch (e) {
+        showToast('请在上方文本框长按选择「粘贴」，再点识别导入');
+      }
+    }
+
+    const MAIL_BRIDGE_PYTHON_CODE = `# 保存为 mail_bridge.py，运行：python3 mail_bridge.py（零第三方依赖）
+import json, imaplib, email
+from email.header import decode_header
+from http.server import HTTPServer, BaseHTTPRequestHandler
+
+def dec(s):
+    if not s: return ""
+    return "".join(p.decode(c or "utf-8", "ignore") if isinstance(p, bytes) else p for p, c in decode_header(s))
+
+class Handler(BaseHTTPRequestHandler):
+    def _cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+    def do_OPTIONS(self):
+        self.send_response(204); self._cors(); self.end_headers()
+    def do_GET(self):
+        self.send_response(200); self._cors(); self.send_header("Content-Type", "application/json"); self.end_headers()
+        self.wfile.write(b'{"status":"ok","bills":[]}')
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        emails = []
+        try:
+            M = imaplib.IMAP4_SSL(body["host"], int(body.get("port", 993)))
+            M.login(body["email"], body["authCode"])
+            M.select("INBOX")
+            _, ids = M.search(None, "ALL")
+            kw = body.get("keyword", "账单")
+            for num in (ids[0].split() or [])[-25:]:
+                _, msg_data = M.fetch(num, "(RFC822)")
+                msg = email.message_from_bytes(msg_data[0][1])
+                subj = dec(msg.get("Subject", ""))
+                text = ""
+                for part in (msg.walk() if msg.is_multipart() else [msg]):
+                    if part.get_content_type() in ("text/plain", "text/html"):
+                        payload = part.get_payload(decode=True)
+                        if payload: text += payload.decode(part.get_content_charset() or "utf-8", "ignore")
+                if kw in subj or kw in text or "还款" in text:
+                    emails.append({"subject": subj, "text": text[:3000]})
+            M.logout()
+            self.send_response(200); self._cors(); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"emails": emails}, ensure_ascii=False).encode("utf-8"))
+        except Exception as e:
+            self.send_response(400); self._cors(); self.send_header("Content-Type", "application/json"); self.end_headers()
+            self.wfile.write(json.dumps({"error": str(e)}).encode("utf-8"))
+
+print("Mail bridge running on http://0.0.0.0:8787/api/bills")
+HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
+
+    function openMailBridgeGuideModal() {
+      openModal('邮箱联网桥接部署指南（零依赖）', `
+        <p style="font-size:13px;color:var(--text-sub);line-height:1.55;margin:0 0 10px">
+          由于 iOS 系统安全沙盒限制，App 内网页内核无法直接建立 IMAP 993 端口底层连接。只需在你的电脑、NAS 或云服务器上运行下面这段 <strong>40 行 Python 零依赖脚本</strong>，把局域网或公网地址填回「桥接服务地址」，即可在手机上真正一键联网拉取 QQ / 163 / Gmail 账单邮件。
+        </p>
+        <div class="code-box">${escapeHtml(MAIL_BRIDGE_PYTHON_CODE)}</div>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button type="button" class="btn btn-primary" style="flex:1" onclick="copyTextSafe(MAIL_BRIDGE_PYTHON_CODE).then(ok => showToast(ok ? '已复制 mail_bridge.py 脚本' : '请长按上方代码块复制'))">${iosIcon('copy', 16)}<span>一键复制桥接脚本</span></button>
+        </div>
+      `);
     }
 
     function openSystemMailApp() {
@@ -3147,7 +3512,7 @@
                   <div class="cc-chip"></div>
                   <div style="min-width:0">
                     <div class="cc-bank-name">${escapeHtml(c.bank)} <span style="opacity:0.78;font-weight:600;font-size:13px">•••• ${escapeHtml(c.last4)}</span></div>
-                    <div class="cc-bank-meta">账单 ${c.statementDay}号 · 还款 ${c.dueDay}号 · 额度 ¥${formatMoney(c.limit)}</div>
+                    <div class="cc-bank-meta">账单 ${c.statementDay}号 · 还款 ${c.dueDay}号 · ${escapeHtml(formatAdvanceDaysShort(getCardAdvanceDays(c)))}</div>
                   </div>
                 </div>
                 <span class="cc-status-pill ${pillClass}">${pillText}</span>
@@ -3382,7 +3747,7 @@
                 <span class="sf-badge bg-pink lg">${iosIcon('cake', 20)}</span>
                 <div style="min-width:0">
                   <div style="font-size:15.5px;font-weight:700">${escapeHtml(b.name)}</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${dateDesc} · ${escapeHtml(b.remindTime || '09:00')}</div>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${dateDesc} · ${escapeHtml(b.remindTime || '09:00')} · ${escapeHtml(formatAdvanceDaysShort(getBirthdayAdvanceDays(b)))}</div>
                   ${b.note ? `<div style="font-size:11.5px;color:var(--text-sub);margin-top:2px">${escapeHtml(b.note)}</div>` : ''}
                 </div>
               </div>
@@ -3598,8 +3963,13 @@
     }
 
     function renderMailPage() {
+      const online = navigator.onLine !== false;
+      const mode = state.settings.mailSyncMode || 'imap_bridge';
+      const provId = state.settings.mailProvider || 'qq';
+      const prov = MAIL_PROVIDERS.find(p => p.id === provId) || MAIL_PROVIDERS[0];
+
       const logsHtml = state.mailLogs.length
-        ? state.mailLogs.slice(0, 6).map(m => `
+        ? state.mailLogs.slice(0, 8).map(m => `
           <div class="ios-row static">
             <div class="ios-row-left">
               <span class="sf-badge bg-blue sm">${iosIcon('card', 13)}</span>
@@ -3613,25 +3983,79 @@
         : `<div class="empty-state" style="padding:18px">暂无识别导入记录</div>`;
 
       return `
+        <div class="net-bar">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <span class="net-dot ${online ? 'online' : 'offline'}"></span>
+            <div style="min-width:0">
+              <div style="font-weight:700;color:var(--text)">${online ? '网络已连接' : '当前离线'}</div>
+              <div style="font-size:11px;color:var(--text-muted)">${state.settings.mailLastSync ? `上次同步：${escapeHtml(state.settings.mailLastSync)}` : '尚未执行联网同步'}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-shrink:0">
+            <span style="font-size:11.5px;color:var(--text-sub);font-weight:600">启动自动同步</span>
+            <button type="button" class="ios-switch ${state.settings.mailAutoSync ? 'on' : ''}" onclick="toggleSettingSwitch('mailAutoSync', this)" aria-label="启动自动同步"></button>
+          </div>
+        </div>
+
+        <div class="section-hd">
+          <span>邮箱联网接入</span>
+          <button type="button" class="link-btn" onclick="openMailBridgeGuideModal()">部署桥接脚本</button>
+        </div>
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-            <span style="font-size:15px;font-weight:800">粘贴短信 / 邮件账单智能识别</span>
-            <button type="button" class="btn-soft btn-sm" style="border:none;font-weight:700;cursor:pointer" onclick="importSampleBill()">示例测试</button>
+          <div class="segmented">
+            <button type="button" class="seg-btn ${mode === 'imap_bridge' ? 'active' : ''}" onclick="switchMailSyncMode('imap_bridge')">邮箱授权联网</button>
+            <button type="button" class="seg-btn ${mode === 'json_api' ? 'active' : ''}" onclick="switchMailSyncMode('json_api')">JSON 接口同步</button>
+          </div>
+
+          ${mode === 'imap_bridge' ? `
+            <div class="field">
+              <label>选择邮箱服务商</label>
+              <select class="select" onchange="onMailProviderChange(this.value)">
+                ${MAIL_PROVIDERS.map(p => `<option value="${p.id}" ${p.id === provId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+              </select>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.4">${escapeHtml(prov.tip)}</div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>IMAP 服务器</label><input class="input" id="mailHost" value="${escapeHtml(state.settings.mailHost || prov.host || '')}" placeholder="imap.qq.com" /></div>
+              <div class="field"><label>SSL 端口</label><input class="input" id="mailPort" type="number" inputmode="numeric" value="${state.settings.mailPort || 993}" placeholder="993" /></div>
+            </div>
+            <div class="field"><label>邮箱账号</label><input class="input" id="mailAccount" type="email" value="${escapeHtml(state.settings.mailAccount || '')}" placeholder="yourname@qq.com" /></div>
+            <div class="grid-2">
+              <div class="field"><label>IMAP 授权码</label><input class="input" id="mailAuthCode" type="password" value="${escapeHtml(state.settings.mailAuthCode || '')}" placeholder="16位邮箱授权码" /></div>
+              <div class="field"><label>筛选关键词</label><input class="input" id="mailKeyword" value="${escapeHtml(state.settings.mailKeyword || '账单')}" placeholder="账单" /></div>
+            </div>
+            <div class="field">
+              <label>邮件桥接服务地址（支持云端 HTTPS 或局域网 HTTP）</label>
+              <input class="input" id="billApiUrl" value="${escapeHtml(state.settings.billApiUrl || '')}" placeholder="http://192.168.1.8:8787/api/bills" />
+            </div>
+            <div class="field"><label>桥接访问令牌（可选）</label><input class="input" id="billApiToken" type="password" value="${escapeHtml(state.settings.billApiToken || '')}" placeholder="如未设置可留空" /></div>
+          ` : `
+            <div class="field"><label>JSON 账单接口地址 (GET 返回账单数组)</label><input class="input" id="billApiUrl" value="${escapeHtml(state.settings.billApiUrl || '')}" placeholder="https://example.com/api/bills" /></div>
+            <div class="field"><label>访问令牌 Token（可选）</label><input class="input" id="billApiToken" type="password" value="${escapeHtml(state.settings.billApiToken || '')}" placeholder="Bearer Token" /></div>
+          `}
+
+          <div class="grid-2" style="margin-bottom:8px">
+            <button type="button" class="btn btn-soft" onclick="saveMailApiSettings()">保存配置</button>
+            <button type="button" class="btn btn-soft" onclick="testMailConnection()">测试连通</button>
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%" onclick="syncBillApi()" ${isMailSyncing ? 'disabled' : ''}>
+            ${iosIcon('refresh', 16)}<span>${isMailSyncing ? '正在联网拉取账单...' : '立即联网拉取最新账单'}</span>
+          </button>
+        </div>
+
+        <div class="section-hd"><span>短信 / 邮件文本一键识别</span></div>
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px">
+            <span style="font-size:14px;font-weight:700">粘贴账单自动入库</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-soft btn-sm" style="border:none;font-weight:700;cursor:pointer" onclick="pasteFromClipboardToMail()">读剪贴板</button>
+              <button type="button" class="btn-soft btn-sm" style="border:none;font-weight:700;cursor:pointer" onclick="importSampleBill()">示例测试</button>
+            </div>
           </div>
           <textarea class="textarea" id="mailPasteText" placeholder="例如：招商银行尾号6821，本期应还人民币 4,680.50 元，最后还款日 2027年1月23日"></textarea>
           <div class="grid-2" style="margin-top:10px">
             <button type="button" class="btn btn-soft" onclick="openSystemMailApp()">${iosIcon('mail', 17)}<span>打开系统邮件</span></button>
             <button type="button" class="btn btn-primary" onclick="handleParseBillInput()">${iosIcon('sparkles', 17)}<span>识别并导入</span></button>
-          </div>
-        </div>
-
-        <div class="section-hd"><span>云端 JSON 账单接口（可选）</span></div>
-        <div class="card">
-          <div class="field"><label>接口地址 (返回账单数组 JSON)</label><input class="input" id="billApiUrl" value="${escapeHtml(state.settings.billApiUrl || '')}" placeholder="https://example.com/api/bills" /></div>
-          <div class="field"><label>访问令牌 Token（可选）</label><input class="input" id="billApiToken" type="password" value="${escapeHtml(state.settings.billApiToken || '')}" placeholder="Bearer Token" /></div>
-          <div class="grid-2">
-            <button type="button" class="btn btn-soft" onclick="saveMailApiSettings()">保存配置</button>
-            <button type="button" class="btn btn-primary" onclick="syncBillApi()">${iosIcon('refresh', 16)}<span>立即同步</span></button>
           </div>
         </div>
 
@@ -3641,7 +4065,6 @@
     }
 
     function renderSettingsPage() {
-      const advDays = state.settings.advanceDays || [3, 1, 0];
       const drawerOpen = !!state.settings.ringtoneDrawerOpen;
       const featuredIds = new Set(BUILTIN_FEATURED_RINGTONES.map(r => r.id));
       const uniqueBundled = bundledSounds.filter(s => !featuredIds.has(s.id));
@@ -3705,13 +4128,6 @@
             <div style="display:flex;gap:8px;align-items:center">
               <select class="select" style="flex:1" onchange="setDefaultRingtone(this.value)">${buildRingtoneOptions(state.settings.defaultRingtone || 'radar')}</select>
               <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(state.settings.defaultRingtone || 'radar')">试听</button>
-            </div>
-          </div>
-
-          <div class="ios-row static" style="flex-direction:column;align-items:stretch;gap:8px">
-            <div style="font-size:14px;font-weight:600">信用卡提前提醒天数（可多选）</div>
-            <div class="row-wrap">
-              ${[7, 3, 1, 0].map(d => `<button type="button" class="chip ${advDays.includes(d) ? 'active' : ''}" onclick="toggleAdvanceDay(${d})">${d === 0 ? '当天' : `提前 ${d} 天`}</button>`).join('')}
             </div>
           </div>
 
@@ -3807,22 +4223,6 @@
       state.settings.defaultRingtone = sanitizeRingtoneId(id);
       saveState(true);
       showToast(`默认铃声已设为「${getRingtoneName(state.settings.defaultRingtone)}」`);
-    }
-
-    function toggleAdvanceDay(d) {
-      let arr = Array.isArray(state.settings.advanceDays) ? [...state.settings.advanceDays] : [];
-      if (arr.includes(d)) {
-        if (arr.length === 1) {
-          showToast('请至少保留一个提醒节点');
-          return;
-        }
-        arr = arr.filter(x => x !== d);
-      } else {
-        arr.push(d);
-      }
-      state.settings.advanceDays = arr.sort((a, b) => b - a);
-      saveState(true);
-      render();
     }
 
     function toggleRingtoneDrawer() {
@@ -3978,9 +4378,52 @@
       render();
     }
 
-    /* 信用卡新增/编辑 */
+    /* 信用卡新增/编辑（支持单卡独立设置提前提醒天数） */
+    let modalCardAdvDays = [3, 1, 0];
+
+    function renderAdvDayChips(kind) {
+      const wrap = document.getElementById(kind === 'card' ? 'cardAdvChips' : 'bdayAdvChips');
+      if (!wrap) return;
+      const selected = kind === 'card' ? modalCardAdvDays : modalBdayAdvDays;
+      const presets = kind === 'card' ? CARD_ADV_PRESETS : BDAY_ADV_PRESETS;
+      const allDays = Array.from(new Set([...presets, ...selected])).sort((a, b) => a - b);
+      wrap.innerHTML = allDays.map(d => {
+        const active = selected.includes(d);
+        return `<button type="button" class="chip ${active ? 'active' : ''}" onclick="toggleModalAdvDay('${kind}', ${d})">${d === 0 ? '当天' : `提前${d}天`}</button>`;
+      }).join('');
+    }
+
+    function toggleModalAdvDay(kind, day) {
+      const arr = kind === 'card' ? modalCardAdvDays : modalBdayAdvDays;
+      const next = arr.includes(day) ? arr.filter(x => x !== day) : [...arr, day];
+      if (!next.length) {
+        showToast('请至少保留一个提醒日期');
+        return;
+      }
+      next.sort((a, b) => b - a);
+      if (kind === 'card') modalCardAdvDays = next;
+      else modalBdayAdvDays = next;
+      renderAdvDayChips(kind);
+    }
+
+    function addCustomModalAdvDay(kind) {
+      const input = document.getElementById(kind === 'card' ? 'cardAdvCustom' : 'bdayAdvCustom');
+      if (!input) return;
+      const val = parseInt(input.value, 10);
+      if (isNaN(val) || val < 1 || val > 30) {
+        showToast('请输入 1～30 之间的提前天数');
+        return;
+      }
+      const arr = kind === 'card' ? modalCardAdvDays : modalBdayAdvDays;
+      if (!arr.includes(val)) arr.push(val);
+      arr.sort((a, b) => b - a);
+      input.value = '';
+      renderAdvDayChips(kind);
+    }
+
     function openCardModal(id = '') {
       const c = id ? state.cards.find(x => x.id === id) : null;
+      modalCardAdvDays = [...getCardAdvanceDays(c)];
       openModal(c ? '编辑信用卡' : '添加信用卡', `
         <div class="grid-2">
           <div class="field"><label>银行名称</label><input class="input" id="f_bank" value="${escapeHtml(c ? c.bank : '')}" placeholder="如：招商银行" /></div>
@@ -3993,6 +4436,14 @@
         <div class="grid-2">
           <div class="field"><label>本期应还 (元)</label><input class="input" id="f_amt" type="number" inputmode="decimal" step="0.01" value="${c ? c.amount : ''}" placeholder="0.00" /></div>
           <div class="field"><label>信用额度 (元)</label><input class="input" id="f_limit" type="number" inputmode="numeric" pattern="[0-9]*" value="${c ? c.limit : 30000}" placeholder="30000" /></div>
+        </div>
+        <div class="field">
+          <label>提前还款提醒日期（可多选）</label>
+          <div class="row-wrap" id="cardAdvChips"></div>
+          <div class="adv-custom-row">
+            <input class="input" id="cardAdvCustom" type="number" inputmode="numeric" min="1" max="30" placeholder="自定义提前天数 (1-30)" />
+            <button type="button" class="btn btn-soft btn-sm" onclick="addCustomModalAdvDay('card')">+ 添加</button>
+          </div>
         </div>
         <div class="grid-2">
           <div class="field"><label>卡片配色</label><select class="select" id="f_theme">${CARD_THEMES.map(t => `<option value="${t.id}" ${(c ? c.theme : 'red') === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
@@ -4010,6 +4461,7 @@
           <button type="button" class="btn btn-primary" style="flex:1" onclick="saveCard('${c ? c.id : ''}')">保存卡片</button>
         </div>
       `);
+      renderAdvDayChips('card');
     }
 
     function saveCard(id) {
@@ -4024,6 +4476,7 @@
         limit: Math.max(0, Number(document.getElementById('f_limit').value) || 30000),
         theme: document.getElementById('f_theme').value || 'blue',
         remindTime: document.getElementById('f_time').value || '09:00',
+        advanceDays: normalizeAdvDays(modalCardAdvDays, [3, 1, 0]),
         ringtone: sanitizeRingtoneId(document.getElementById('f_ring').value)
       };
       if (id) {
@@ -4131,11 +4584,14 @@
       ]);
     }
 
-    /* 生日新增/编辑 */
+    /* 生日新增/编辑（支持自定义提前通知天数） */
     let modalBdayCal = 'lunar';
+    let modalBdayAdvDays = [3, 1, 0];
+
     function openBirthdayModal(id = '') {
       const b = id ? state.birthdays.find(x => x.id === id) : null;
       modalBdayCal = b ? b.calendarType : 'lunar';
+      modalBdayAdvDays = [...getBirthdayAdvanceDays(b)];
       openModal(b ? '编辑生日提醒' : '添加生日提醒', `
         <div class="field"><label>亲友姓名</label><input class="input" id="b_name" value="${escapeHtml(b ? b.name : '')}" placeholder="如：妈妈 / 好友" /></div>
         <div class="segmented">
@@ -4143,6 +4599,14 @@
           <button type="button" class="seg-btn ${modalBdayCal === 'solar' ? 'active' : ''}" id="bSegS" onclick="switchBdayCal('solar')">公历生日</button>
         </div>
         <div class="grid-2" id="bDateWrap"></div>
+        <div class="field">
+          <label>提前通知天数（可多选）</label>
+          <div class="row-wrap" id="bdayAdvChips"></div>
+          <div class="adv-custom-row">
+            <input class="input" id="bdayAdvCustom" type="number" inputmode="numeric" min="1" max="30" placeholder="自定义提前天数 (1-30)" />
+            <button type="button" class="btn btn-soft btn-sm" onclick="addCustomModalAdvDay('bday')">+ 添加</button>
+          </div>
+        </div>
         <div class="grid-2">
           <div class="field"><label>提醒时间</label><input class="input" id="b_time" type="time" value="${escapeHtml(b ? b.remindTime : '09:00')}" /></div>
           <div class="field"><label>备注（可选）</label><input class="input" id="b_note" value="${escapeHtml(b ? b.note : '')}" placeholder="提前买礼物" /></div>
@@ -4160,6 +4624,7 @@
         </div>
       `);
       refreshBdayDateSelects(b ? b.month : 8, b ? b.day : 15);
+      renderAdvDayChips('bday');
     }
 
     function switchBdayCal(t) {
@@ -4199,6 +4664,7 @@
         month: Number(document.getElementById('b_m').value) || 1,
         day: Number(document.getElementById('b_d').value) || 1,
         remindTime: document.getElementById('b_time').value || '09:00',
+        advanceDays: normalizeAdvDays(modalBdayAdvDays, [1, 0]),
         ringtone: sanitizeRingtoneId(document.getElementById('b_ring').value),
         note: (document.getElementById('b_note').value || '').trim()
       };
@@ -4224,23 +4690,78 @@
       ]);
     }
 
-    /* 定时闹钟新增/编辑 */
+    /* 定时闹钟新增/编辑（支持每月 1~31 号多日期选择） */
+    let modalEventMonthDays = [1];
+
+    function renderEventMonthDaysGrid() {
+      const grid = document.getElementById('eMonthDaysGrid');
+      const lbl = document.getElementById('eMonthDaysLbl');
+      if (lbl) lbl.textContent = `每月响铃日期（可多选，已选 ${modalEventMonthDays.length} 天）`;
+      if (!grid) return;
+      let html = '';
+      for (let d = 1; d <= 31; d++) {
+        const active = modalEventMonthDays.includes(d);
+        html += `<button type="button" class="day-pick-btn num ${active ? 'active' : ''}" onclick="toggleEventMonthDay(${d})">${d}</button>`;
+      }
+      grid.innerHTML = html;
+    }
+
+    function toggleEventMonthDay(d) {
+      if (modalEventMonthDays.includes(d)) {
+        if (modalEventMonthDays.length === 1) {
+          showToast('每月重复请至少选择 1 个日期');
+          return;
+        }
+        modalEventMonthDays = modalEventMonthDays.filter(x => x !== d);
+      } else {
+        modalEventMonthDays = [...modalEventMonthDays, d].sort((a, b) => a - b);
+      }
+      renderEventMonthDaysGrid();
+    }
+
+    function setEventMonthPreset(days) {
+      modalEventMonthDays = [...days].sort((a, b) => a - b);
+      renderEventMonthDaysGrid();
+    }
+
+    function onEventRepeatChange(rep) {
+      const mdField = document.getElementById('eMonthDaysField');
+      const dateField = document.getElementById('eDateField');
+      if (mdField) mdField.style.display = rep === 'monthly' ? 'block' : 'none';
+      if (dateField) dateField.style.display = (rep === 'monthly' || rep === 'daily') ? 'none' : 'block';
+    }
+
     function openEventModal(id = '', defaultDate = '') {
       const ev = id ? state.events.find(x => x.id === id) : null;
+      const rep = ev ? ev.repeat : 'once';
+      const baseDate = ev ? ev.date : (defaultDate || todayKey());
+      modalEventMonthDays = ev ? [...getEventMonthDays(ev)] : [Math.min(31, Math.max(1, Number(String(baseDate).split('-')[2]) || 1))];
+
       openModal(ev ? '编辑闹钟' : '新建闹钟', `
         <div class="field"><label>闹钟标题</label><input class="input" id="e_title" value="${escapeHtml(ev ? ev.title : '')}" placeholder="如：交物业费 / 早起锻炼" /></div>
-        <div class="field"><label>起始日期</label>${buildCnDateSelects('ed', ev ? ev.date : (defaultDate || todayKey()))}</div>
         <div class="grid-2">
           <div class="field"><label>响铃时间</label><input class="input" id="e_time" type="time" value="${escapeHtml(ev ? ev.time : '09:00')}" /></div>
           <div class="field"><label>重复周期</label>
-            <select class="select" id="e_rep">
-              <option value="once" ${(ev ? ev.repeat : 'once') === 'once' ? 'selected' : ''}>仅一次</option>
-              <option value="daily" ${ev && ev.repeat === 'daily' ? 'selected' : ''}>每天</option>
-              <option value="weekly" ${ev && ev.repeat === 'weekly' ? 'selected' : ''}>每周</option>
-              <option value="monthly" ${ev && ev.repeat === 'monthly' ? 'selected' : ''}>每月</option>
-              <option value="yearly" ${ev && ev.repeat === 'yearly' ? 'selected' : ''}>每年</option>
+            <select class="select" id="e_rep" onchange="onEventRepeatChange(this.value)">
+              <option value="once" ${rep === 'once' ? 'selected' : ''}>仅一次</option>
+              <option value="daily" ${rep === 'daily' ? 'selected' : ''}>每天</option>
+              <option value="weekly" ${rep === 'weekly' ? 'selected' : ''}>每周</option>
+              <option value="monthly" ${rep === 'monthly' ? 'selected' : ''}>每月（支持多日期）</option>
+              <option value="yearly" ${rep === 'yearly' ? 'selected' : ''}>每年</option>
             </select>
           </div>
+        </div>
+        <div class="field" id="eDateField"><label>起始日期</label>${buildCnDateSelects('ed', baseDate)}</div>
+        <div class="field" id="eMonthDaysField" style="display:none">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <label id="eMonthDaysLbl" style="margin:0">每月响铃日期（可多选）</label>
+            <div style="display:flex;gap:5px">
+              <button type="button" class="chip" style="padding:2px 8px;font-size:11px" onclick="setEventMonthPreset([1,15])">1/15号</button>
+              <button type="button" class="chip" style="padding:2px 8px;font-size:11px" onclick="setEventMonthPreset([10,20,30])">10/20/30</button>
+            </div>
+          </div>
+          <div class="day-pick-grid" id="eMonthDaysGrid"></div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:5px">小月不足 31 天时将自动在月末当天提醒</div>
         </div>
         <div class="field">
           <label>提醒铃声</label>
@@ -4255,16 +4776,20 @@
           <button type="button" class="btn btn-primary" style="flex:1" onclick="saveEvent('${ev ? ev.id : ''}')">保存闹钟</button>
         </div>
       `);
+      renderEventMonthDaysGrid();
+      onEventRepeatChange(rep);
     }
 
     function saveEvent(id) {
       const title = (document.getElementById('e_title').value || '').trim();
       if (!title) { showToast('请输入闹钟标题'); return; }
+      const repeat = document.getElementById('e_rep').value || 'once';
       const payload = {
         title,
         date: readCnDateSelects('ed'),
         time: document.getElementById('e_time').value || '09:00',
-        repeat: document.getElementById('e_rep').value || 'once',
+        repeat,
+        monthDays: repeat === 'monthly' ? [...modalEventMonthDays] : undefined,
         ringtone: sanitizeRingtoneId(document.getElementById('e_ring').value),
         note: (document.getElementById('e_note').value || '').trim(),
         enabled: true
@@ -4454,6 +4979,9 @@
       updatePinDots();
       document.getElementById('lockScreen').classList.remove('open');
       syncNativeNotifications();
+      if (state.settings.mailAutoSync && state.settings.billApiUrl && navigator.onLine) {
+        syncBillApi(true);
+      }
     }
 
     async function tryFaceId(opts = {}) {
@@ -4615,6 +5143,9 @@
         } else {
           isLocked = false;
           syncNativeNotifications();
+          if (state.settings.mailAutoSync && state.settings.billApiUrl && navigator.onLine) {
+            setTimeout(() => syncBillApi(true), 1200);
+          }
         }
       } catch (err) {
         console.error('App init error:', err);
