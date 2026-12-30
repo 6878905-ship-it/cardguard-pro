@@ -159,6 +159,10 @@ workflows:
             /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string message" "$PLIST" || true
+          # 放行局域网 HTTP 与云端 HTTPS 请求，支持邮箱账单桥接服务联网接入
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST"
 
           npx cap sync ios
 
