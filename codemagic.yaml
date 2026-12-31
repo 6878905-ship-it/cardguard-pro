@@ -1,207 +1,783 @@
 workflows:
-  ios-unsigned-ipa:
-    name: Build CardGuardPro Unsigned iOS IPA (iOS 16.5)
-    max_build_duration: 30
-    instance_type: mac_mini_m2
-    environment:
-      node: 20
-      xcode: latest
-      cocoapods: default
-    scripts:
-      - name: Prepare Web Assets & Process Audio Ringtones
-        script: |
-          set -e
-          mkdir -p www/sounds native_sounds
-          cp credit_card_alarm_app.html www/index.html
+ios-unsigned-ipa:
+name: Build CardGuardPro Unsigned iOS IPA (iOS 16.5)
+max_build_duration: 30
+instance_type: mac_mini_m2
+environment:
+node: 20
+xcode: latest
+cocoapods: default
+scripts:
+- name: Prepare Web Assets & Process Audio Ringtones
+script: |
+set -e
+mkdir -p www/sounds native_sounds
+cp credit_card_alarm_app.html www/index.html
 
-          python3 - << 'PYEOF'
-          import os
-          import json
-          import math
-          import wave
-          import struct
-          import shutil
-          import subprocess
+      python3 - << 'PYEOF'
+      import os
+      import json
+      import math
+      import wave
+      import struct
+      import shutil
+      import subprocess
 
-          # 1. 生成默认 28 秒兜底后台铃声 alarm_ring.wav（单声道 44.1kHz 16-bit PCM）
-          def generate_default_wav(out_path):
-              sr = 44100
-              cycle_sec = 2.0
-              cycles = 14  # 共 28 秒，安全低于 iOS 30 秒通知音频上限
-              notes = [
-                  (0.00, 0.22, 880.00),
-                  (0.20, 0.22, 1108.73),
-                  (0.40, 0.28, 1318.51),
-                  (0.72, 0.35, 1760.00),
-                  (1.18, 0.22, 1318.51),
-                  (1.42, 0.38, 1760.00),
+      # 1. 生成默认 28 秒兜底后台铃声 alarm_ring.wav（单声道 44.1kHz 16-bit PCM）
+      def generate_default_wav(out_path):
+          sr = 44100
+          cycle_sec = 2.0
+          cycles = 14  # 共 28 秒，安全低于 iOS 30 秒通知音频上限
+          notes = [
+              (0.00, 0.22, 880.00),
+              (0.20, 0.22, 1108.73),
+              (0.40, 0.28, 1318.51),
+              (0.72, 0.35, 1760.00),
+              (1.18, 0.22, 1318.51),
+              (1.42, 0.38, 1760.00),
+          ]
+          cycle_samples = int(sr * cycle_sec)
+          buf = [0.0] * cycle_samples
+          for start, dur, freq in notes:
+              s0 = int(start * sr)
+              n = int(dur * sr)
+              for i in range(n):
+                  idx = s0 + i
+                  if idx >= cycle_samples:
+                      break
+                  t = i / sr
+                  env = min(1.0, i / (0.015 * sr)) * math.exp(-3.6 * t / dur)
+                  val = (0.65 * math.sin(2 * math.pi * freq * t) +
+                         0.25 * math.sin(2 * math.pi * freq * 2 * t)) * env * 0.42
+                  buf[idx] = max(-0.95, min(0.95, buf[idx] + val))
+
+          pcm_cycle = struct.pack('<' + 'h' * cycle_samples, *[int(x * 32767) for x in buf])
+          with wave.open(out_path, 'wb') as wf:
+              wf.setnchannels(1)
+              wf.setsampwidth(2)
+              wf.setframerate(sr)
+              for _ in range(cycles):
+                  wf.writeframes(pcm_cycle)
+
+      default_wav = 'native_sounds/alarm_ring.wav'
+      generate_default_wav(default_wav)
+
+      # 2. 裁剪原生 WAV 至 28.5 秒以内并加 0.3 秒柔和淡出，防止超过 30 秒被 iOS 静音
+      def trim_and_fade_wav(src_wav, dst_wav, max_sec=28.5):
+          with wave.open(src_wav, 'rb') as rf:
+              params = rf.getparams()
+              sr = rf.getframerate()
+              ch = rf.getnchannels()
+              sw = rf.getsampwidth()
+              max_frames = int(sr * max_sec)
+              total_frames = min(rf.getnframes(), max_frames)
+              raw = rf.readframes(total_frames)
+
+          if sw == 2 and total_frames > 0:
+              total_samples = total_frames * ch
+              samples = list(struct.unpack('<' + 'h' * total_samples, raw))
+              fade_frames = min(int(sr * 0.3), total_frames // 4)
+              start_frame = total_frames - fade_frames
+              for f in range(fade_frames):
+                  scale = 1.0 - (f / float(max(1, fade_frames)))
+                  base = (start_frame + f) * ch
+                  for c in range(ch):
+                      samples[base + c] = int(samples[base + c] * scale)
+              raw = struct.pack('<' + 'h' * total_samples, *samples)
+
+          with wave.open(dst_wav, 'wb') as wf:
+              wf.setparams(params)
+              wf.writeframes(raw)
+
+      # 3. 扫描仓库 sounds/ 目录，输出前台 Web 音频 + manifest.json + 后台原生 WAV
+      manifest = []
+      supported = ('.mp3', '.m4a', '.m4r', '.wav', '.aac', '.caf')
+      if os.path.isdir('sounds'):
+          files = sorted([
+              f for f in os.listdir('sounds')
+              if not f.startswith('.') and f.lower().endswith(supported)
+          ])
+          for idx, fname in enumerate(files, 1):
+              src = os.path.join('sounds', fname)
+              ext = os.path.splitext(fname)[1].lower()
+              # 前台 WKWebView 统一使用 ASCII 文件名并将 .m4r 映射为 .m4a，防止中文名或后缀无法播放
+              web_ext = '.m4a' if ext == '.m4r' else ext
+              safe_web = f'custom_snd_{idx:02d}{web_ext}'
+              shutil.copy2(src, os.path.join('www/sounds', safe_web))
+
+              base_name = os.path.splitext(fname)[0]
+              safe_wav = f'custom_snd_{idx:02d}.wav'
+              out_wav = os.path.join('native_sounds', safe_wav)
+              raw_tmp = f'/tmp/raw_snd_{idx:02d}.wav'
+              conv_src = src
+              if ext == '.m4r':
+                  conv_src = f'/tmp/in_snd_{idx:02d}.m4a'
+                  shutil.copy2(src, conv_src)
+
+              try:
+                  subprocess.run(
+                      ['afconvert', '-f', 'WAVE', '-d', 'LEI16@44100', '-c', '1', conv_src, raw_tmp],
+                      check=True
+                  )
+                  trim_and_fade_wav(raw_tmp, out_wav, max_sec=28.5)
+              except Exception as exc:
+                  print(f'Warn: afconvert failed for {fname} ({exc}), using fallback alarm_ring.wav')
+                  shutil.copy2(default_wav, out_wav)
+
+              manifest.append({
+                  'name': base_name,
+                  'file': fname,
+                  'url': f'sounds/{safe_web}',
+                  'wav': safe_wav
+              })
+
+      with open('www/sounds/manifest.json', 'w', encoding='utf-8') as fp:
+          json.dump(manifest, fp, ensure_ascii=False, indent=2)
+
+      print(f'Processed {len(manifest)} custom ringtone(s).')
+      PYEOF
+
+  - name: Initialize Capacitor iOS Project & Plugins
+    script: |
+      set -e
+      rm -rf node_modules ios package.json package-lock.json capacitor.config.json capacitor.config.ts
+      npm init -y
+      npm install --legacy-peer-deps \
+        @capacitor/core@6 \
+        @capacitor/cli@6 \
+        @capacitor/ios@6 \
+        @capacitor/local-notifications@6 \
+        capacitor-native-biometric
+
+      npx cap init "卡管家Pro" "com.cardguard.pro" --web-dir www
+      npx cap add ios
+
+      # 注入 iOS 原生本地 IMAP-TLS 直连插件（无需任何桥接服务器）
+      python3 - << 'SWIFTEOF'
+      import os
+      import re
+
+      sb_path = 'ios/App/App/Base.lproj/Main.storyboard'
+      with open(sb_path, 'r', encoding='utf-8') as f:
+          sb = f.read()
+      new_attr = 'customClass="CustomBridgeViewController" customModule="App" customModuleProvider="target"'
+      sb_new, cnt = re.subn(
+          r'customClass="CAPBridgeViewController"(?:\s+customModule="Capacitor")?',
+          new_attr,
+          sb,
+          count=1
+      )
+      assert cnt == 1, 'Main.storyboard CAPBridgeViewController entry not found'
+      with open(sb_path, 'w', encoding='utf-8') as f:
+          f.write(sb_new)
+
+      ad_path = 'ios/App/App/AppDelegate.swift'
+      with open(ad_path, 'r', encoding='utf-8') as f:
+          ad = f.read()
+      if 'import Network' not in ad:
+          ad = 'import Network\n' + ad
+
+      imap_swift = r'''
+
+      // =========================================================================
+      // 原生本地 IMAP-TLS 直连插件（Network.framework，支持 QQ/163/126/Gmail/Outlook）
+      // =========================================================================
+      @objc(CustomBridgeViewController)
+      open class CustomBridgeViewController: CAPBridgeViewController {
+          override open func capacitorDidLoad() {
+              bridge?.registerPluginInstance(ImapDirectPlugin())
+          }
+      }
+
+      private final class ImapTlsClient {
+          private let host: String
+          private let port: UInt16
+          private let queue = DispatchQueue(label: "com.cardguard.imap.tls")
+          private var conn: NWConnection?
+          private var tagSeq = 0
+
+          init(host: String, port: Int) {
+              self.host = host
+              let clamped = max(1, min(65535, port))
+              self.port = UInt16(clamped)
+          }
+
+          func close() {
+              conn?.cancel()
+              conn = nil
+          }
+
+          func connect(timeout: TimeInterval = 12.0) throws -> String {
+              guard let nwPort = NWEndpoint.Port(rawValue: port) else {
+                  throw NSError(domain: "ImapDirect", code: -1, userInfo: [NSLocalizedDescriptionKey: "端口号无效"])
+              }
+              let params = NWParameters.tls
+              let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: params)
+              self.conn = connection
+
+              let sem = DispatchSemaphore(value: 0)
+              let lock = NSLock()
+              var done = false
+              var connectErr: Error?
+
+              connection.stateUpdateHandler = { state in
+                  lock.lock()
+                  defer { lock.unlock() }
+                  if done { return }
+                  switch state {
+                  case .ready:
+                      done = true
+                      sem.signal()
+                  case .failed(let err):
+                      connectErr = err
+                      done = true
+                      sem.signal()
+                  case .cancelled:
+                      connectErr = NSError(domain: "ImapDirect", code: -2, userInfo: [NSLocalizedDescriptionKey: "连接已取消"])
+                      done = true
+                      sem.signal()
+                  default:
+                      break
+                  }
+              }
+
+              connection.start(queue: queue)
+              if sem.wait(timeout: .now() + timeout) == .timedOut {
+                  lock.lock()
+                  done = true
+                  lock.unlock()
+                  connection.cancel()
+                  throw NSError(domain: "ImapDirect", code: -3, userInfo: [NSLocalizedDescriptionKey: "连接邮箱服务器超时，请检查网络或服务器地址"])
+              }
+              if let err = connectErr {
+                  connection.cancel()
+                  throw NSError(domain: "ImapDirect", code: -4, userInfo: [NSLocalizedDescriptionKey: "无法连接到 \(host):\(port)（\(err.localizedDescription)）"])
+              }
+
+              let greeting = try readUntil(timeout: timeout) { data in
+                  guard let s = String(data: data, encoding: .utf8) else { return false }
+                  return s.contains("\r\n")
+              }
+              return String(decoding: greeting, as: UTF8.self)
+          }
+
+          func sendCommand(_ cmd: String, timeout: TimeInterval = 14.0) throws -> (ok: Bool, raw: Data, text: String) {
+              guard let connection = conn else {
+                  throw NSError(domain: "ImapDirect", code: -5, userInfo: [NSLocalizedDescriptionKey: "连接已断开"])
+              }
+              tagSeq += 1
+              let tag = String(format: "CG%03d", tagSeq)
+              let payload = Data("\(tag) \(cmd)\r\n".utf8)
+
+              let sendSem = DispatchSemaphore(value: 0)
+              let sendLock = NSLock()
+              var sendDone = false
+              var sendErr: Error?
+              connection.send(content: payload, completion: .contentProcessed { err in
+                  sendLock.lock()
+                  defer { sendLock.unlock() }
+                  if sendDone { return }
+                  sendErr = err
+                  sendDone = true
+                  sendSem.signal()
+              })
+              if sendSem.wait(timeout: .now() + timeout) == .timedOut {
+                  sendLock.lock()
+                  sendDone = true
+                  sendLock.unlock()
+                  throw NSError(domain: "ImapDirect", code: -6, userInfo: [NSLocalizedDescriptionKey: "发送 IMAP 指令超时"])
+              }
+              if let err = sendErr {
+                  throw NSError(domain: "ImapDirect", code: -7, userInfo: [NSLocalizedDescriptionKey: "发送失败：\(err.localizedDescription)"])
+              }
+
+              let raw = try readUntil(timeout: timeout) { data in
+                  return Self.isTagCompleted(data, tag: tag)
+              }
+              let tail = Self.lastTaggedLine(raw, tag: tag)
+              let ok = tail.hasPrefix("\(tag) OK")
+              return (ok, raw, tail)
+          }
+
+          private func readUntil(timeout: TimeInterval, predicate: @escaping (Data) -> Bool) throws -> Data {
+              guard let connection = conn else {
+                  throw NSError(domain: "ImapDirect", code: -8, userInfo: [NSLocalizedDescriptionKey: "连接已关闭"])
+              }
+              var buffer = Data()
+              let deadline = Date().addingTimeInterval(timeout)
+
+              while true {
+                  let remaining = deadline.timeIntervalSinceNow
+                  if remaining <= 0 {
+                      throw NSError(domain: "ImapDirect", code: -9, userInfo: [NSLocalizedDescriptionKey: "读取邮箱响应超时"])
+                  }
+                  let sem = DispatchSemaphore(value: 0)
+                  let lock = NSLock()
+                  var done = false
+                  var chunk: Data?
+                  var recvErr: Error?
+                  var isEOF = false
+
+                  connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, err in
+                      lock.lock()
+                      defer { lock.unlock() }
+                      if done { return }
+                      chunk = data
+                      recvErr = err
+                      isEOF = isComplete
+                      done = true
+                      sem.signal()
+                  }
+
+                  if sem.wait(timeout: .now() + remaining) == .timedOut {
+                      lock.lock()
+                      done = true
+                      lock.unlock()
+                      connection.cancel()
+                      throw NSError(domain: "ImapDirect", code: -9, userInfo: [NSLocalizedDescriptionKey: "读取邮箱响应超时"])
+                  }
+                  if let d = chunk, !d.isEmpty {
+                      buffer.append(d)
+                      if predicate(buffer) {
+                          return buffer
+                      }
+                  }
+                  if let err = recvErr {
+                      throw NSError(domain: "ImapDirect", code: -10, userInfo: [NSLocalizedDescriptionKey: "网络中断：\(err.localizedDescription)"])
+                  }
+                  if isEOF {
+                      return buffer
+                  }
+              }
+          }
+
+          private static func isTagCompleted(_ data: Data, tag: String) -> Bool {
+              guard data.last == 0x0A else { return false }
+              let line = lastTaggedLine(data, tag: tag)
+              return !line.isEmpty
+          }
+
+          private static func lastTaggedLine(_ data: Data, tag: String) -> String {
+              let tail = data.suffix(768)
+              let text = String(decoding: tail, as: UTF8.self)
+              let lines = text.components(separatedBy: "\n").map {
+                  $0.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
+              }.filter { !$0.isEmpty }
+              for line in lines.suffix(4).reversed() {
+                  if line.hasPrefix("\(tag) OK") || line.hasPrefix("\(tag) NO") || line.hasPrefix("\(tag) BAD") {
+                      return line
+                  }
+              }
+              return ""
+          }
+
+          static func escapeQuoted(_ s: String) -> String {
+              return s.replacingOccurrences(of: "\\", with: "\\\\")
+                      .replacingOccurrences(of: "\"", with: "\\\"")
+          }
+      }
+
+      private enum ImapMimeDecoder {
+          static func decodeBytes(_ data: Data, charset: String) -> String {
+              let cs = charset.lowercased()
+              let gbEnc = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
+              if cs.contains("gb") || cs.contains("hz") {
+                  if let s = String(data: data, encoding: gbEnc) { return s }
+              }
+              if let s = String(data: data, encoding: .utf8) { return s }
+              if let s = String(data: data, encoding: gbEnc) { return s }
+              return String(decoding: data, as: UTF8.self)
+          }
+
+          static func decodeQuotedPrintable(_ input: String, isHeader: Bool = false) -> Data {
+              var cleaned = input
+              if isHeader {
+                  cleaned = cleaned.replacingOccurrences(of: "_", with: " ")
+              } else {
+                  cleaned = cleaned.replacingOccurrences(of: "=\r\n", with: "")
+                                   .replacingOccurrences(of: "=\n", with: "")
+              }
+              let bytes = Array(cleaned.utf8)
+              var out = [UInt8]()
+              out.reserveCapacity(bytes.count)
+              var i = 0
+              while i < bytes.count {
+                  if bytes[i] == 61 && i + 2 < bytes.count,
+                     let hi = hexVal(bytes[i + 1]),
+                     let lo = hexVal(bytes[i + 2]) {
+                      out.append((hi << 4) | lo)
+                      i += 3
+                  } else {
+                      out.append(bytes[i])
+                      i += 1
+                  }
+              }
+              return Data(out)
+          }
+
+          private static func hexVal(_ b: UInt8) -> UInt8? {
+              if b >= 48 && b <= 57 { return b - 48 }
+              if b >= 65 && b <= 70 { return b - 55 }
+              if b >= 97 && b <= 102 { return b - 87 }
+              return nil
+          }
+
+          static func decodeRFC2047(_ raw: String) -> String {
+              var str = raw.replacingOccurrences(of: "\r\n ", with: " ")
+                           .replacingOccurrences(of: "\r\n\t", with: " ")
+              if let joinRe = try? NSRegularExpression(pattern: "\\?=\\s+=\\?") {
+                  str = joinRe.stringByReplacingMatches(in: str, range: NSRange(str.startIndex..., in: str), withTemplate: "?==?")
+              }
+              guard let re = try? NSRegularExpression(pattern: "=\\?([^?]+)\\?([BbQq])\\?([^?]*)\\?=") else {
+                  return str
+              }
+              let ns = str as NSString
+              let matches = re.matches(in: str, range: NSRange(location: 0, length: ns.length))
+              if matches.isEmpty { return str }
+              var result = ""
+              var cursor = 0
+              for m in matches {
+                  if m.range.location > cursor {
+                      result += ns.substring(with: NSRange(location: cursor, length: m.range.location - cursor))
+                  }
+                  let cs = ns.substring(with: m.range(at: 1))
+                  let enc = ns.substring(with: m.range(at: 2)).uppercased()
+                  let payload = ns.substring(with: m.range(at: 3))
+                  if enc == "B", let d = Data(base64Encoded: payload, options: .ignoreUnknownCharacters) {
+                      result += decodeBytes(d, charset: cs)
+                  } else if enc == "Q" {
+                      result += decodeBytes(decodeQuotedPrintable(payload, isHeader: true), charset: cs)
+                  } else {
+                      result += ns.substring(with: m.range)
+                  }
+                  cursor = m.range.location + m.range.length
+              }
+              if cursor < ns.length {
+                  result += ns.substring(from: cursor)
+              }
+              return result
+          }
+
+          static func extractPlainText(fromRawMessage rawData: Data) -> String {
+              let payloadData = extractImapLiteral(from: rawData)
+              let rawStr = String(decoding: payloadData, as: UTF8.self)
+              let (topHeader, topBody) = splitHeaderBody(rawStr)
+              let partsOut = extractMimeParts(header: topHeader, body: topBody, fallbackCharset: "utf-8", depth: 0)
+              let joined = partsOut.joined(separator: "\n")
+              let stripped = stripHtml(joined)
+              return String(stripped.prefix(4000))
+          }
+
+          private static func extractImapLiteral(from rawData: Data) -> Data {
+              let headSlice = rawData.prefix(256)
+              let headStr = String(decoding: headSlice, as: UTF8.self)
+              if let re = try? NSRegularExpression(pattern: "\\{(\\d+)\\}\\r\\n"),
+                 let m = re.firstMatch(in: headStr, range: NSRange(location: 0, length: (headStr as NSString).length)),
+                 let len = Int((headStr as NSString).substring(with: m.range(at: 1))),
+                 len > 0 {
+                  let prefixLen = (headStr as NSString).substring(to: m.range.location + m.range.length).utf8.count
+                  if prefixLen < rawData.count {
+                      let endIdx = min(rawData.count, prefixLen + len)
+                      return rawData.subdata(in: prefixLen..<endIdx)
+                  }
+              }
+              return rawData
+          }
+
+          private static func extractMimeParts(header: String, body: String, fallbackCharset: String, depth: Int) -> [String] {
+              if depth > 4 { return [] }
+              let ctype = (extractRegex(header, pattern: "(?i)Content-Type:\\s*([^;\\r\\n]+)") ?? "text/plain").lowercased()
+              if ctype.contains("image/") || ctype.contains("application/") || ctype.contains("audio/") || ctype.contains("video/") {
+                  return []
+              }
+              let charset = extractRegex(header, pattern: "(?i)charset=[\"']?([A-Za-z0-9._-]+)") ?? fallbackCharset
+              let encoding = (extractRegex(header, pattern: "(?i)Content-Transfer-Encoding:\\s*([A-Za-z0-9-]+)") ?? "").lowercased()
+
+              if let boundary = extractRegex(header, pattern: "(?i)boundary=[\"']?([^\"';\\r\\n]+)") {
+                  let cleanBoundary = boundary.trimmingCharacters(in: .whitespacesAndNewlines)
+                  let chunks = body.components(separatedBy: "--" + cleanBoundary)
+                  var out = [String]()
+                  for chunk in chunks.dropFirst() {
+                      if chunk.hasPrefix("--") { break }
+                      let trimmed = chunk.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
+                      let (pHead, pBody) = splitHeaderBody(trimmed)
+                      out.append(contentsOf: extractMimeParts(header: pHead, body: pBody, fallbackCharset: charset, depth: depth + 1))
+                  }
+                  if !out.isEmpty { return out }
+              }
+
+              let decoded = decodePartBody(body, encoding: encoding, charset: charset)
+              return decoded.isEmpty ? [] : [decoded]
+          }
+
+          private static func splitHeaderBody(_ text: String) -> (String, String) {
+              if let r = text.range(of: "\r\n\r\n") {
+                  return (String(text[..<r.lowerBound]), String(text[r.upperBound...]))
+              }
+              if let r = text.range(of: "\n\n") {
+                  return (String(text[..<r.lowerBound]), String(text[r.upperBound...]))
+              }
+              return ("", text)
+          }
+
+          private static func decodePartBody(_ body: String, encoding: String, charset: String) -> String {
+              if encoding == "base64" {
+                  let b64 = body.components(separatedBy: .whitespacesAndNewlines).joined()
+                  let safeLen = (b64.count / 4) * 4
+                  let slice = String(b64.prefix(safeLen))
+                  if let d = Data(base64Encoded: slice, options: .ignoreUnknownCharacters) {
+                      return decodeBytes(d, charset: charset)
+                  }
+              } else if encoding == "quoted-printable" {
+                  return decodeBytes(decodeQuotedPrintable(body, isHeader: false), charset: charset)
+              }
+              if let d = body.data(using: .utf8) {
+                  return decodeBytes(d, charset: charset)
+              }
+              return body
+          }
+
+          private static func stripHtml(_ s: String) -> String {
+              var out = s
+              let patterns = [
+                  "(?is)<style[^>]*>.*?</style>",
+                  "(?is)<script[^>]*>.*?</script>",
+                  "<[^>]+>"
               ]
-              cycle_samples = int(sr * cycle_sec)
-              buf = [0.0] * cycle_samples
-              for start, dur, freq in notes:
-                  s0 = int(start * sr)
-                  n = int(dur * sr)
-                  for i in range(n):
-                      idx = s0 + i
-                      if idx >= cycle_samples:
-                          break
-                      t = i / sr
-                      env = min(1.0, i / (0.015 * sr)) * math.exp(-3.6 * t / dur)
-                      val = (0.65 * math.sin(2 * math.pi * freq * t) +
-                             0.25 * math.sin(2 * math.pi * freq * 2 * t)) * env * 0.42
-                      buf[idx] = max(-0.95, min(0.95, buf[idx] + val))
+              for p in patterns {
+                  if let re = try? NSRegularExpression(pattern: p) {
+                      out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: " ")
+                  }
+              }
+              out = out.replacingOccurrences(of: "&nbsp;", with: " ")
+                       .replacingOccurrences(of: "&amp;", with: "&")
+                       .replacingOccurrences(of: "&yen;", with: "¥")
+                       .replacingOccurrences(of: "&#165;", with: "¥")
+                       .replacingOccurrences(of: "&quot;", with: "\"")
+                       .replacingOccurrences(of: "&lt;", with: "<")
+                       .replacingOccurrences(of: "&gt;", with: ">")
+              if let ws = try? NSRegularExpression(pattern: "\\s+") {
+                  out = ws.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: " ")
+              }
+              return out.trimmingCharacters(in: .whitespacesAndNewlines)
+          }
 
-              pcm_cycle = struct.pack('<' + 'h' * cycle_samples, *[int(x * 32767) for x in buf])
-              with wave.open(out_path, 'wb') as wf:
-                  wf.setnchannels(1)
-                  wf.setsampwidth(2)
-                  wf.setframerate(sr)
-                  for _ in range(cycles):
-                      wf.writeframes(pcm_cycle)
+          static func extractRegex(_ text: String, pattern: String) -> String? {
+              guard let re = try? NSRegularExpression(pattern: pattern) else { return nil }
+              let ns = text as NSString
+              guard let m = re.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)), m.numberOfRanges > 1 else {
+                  return nil
+              }
+              return ns.substring(with: m.range(at: 1))
+          }
+      }
 
-          default_wav = 'native_sounds/alarm_ring.wav'
-          generate_default_wav(default_wav)
+      @objc(ImapDirectPlugin)
+      public class ImapDirectPlugin: CAPPlugin, CAPBridgedPlugin {
+          public let identifier = "ImapDirectPlugin"
+          public let jsName = "ImapDirect"
+          public let pluginMethods: [CAPPluginMethod] = [
+              CAPPluginMethod(name: "testConnection", returnType: CAPPluginReturnPromise),
+              CAPPluginMethod(name: "fetchBillEmails", returnType: CAPPluginReturnPromise)
+          ]
 
-          # 2. 裁剪原生 WAV 至 28.5 秒以内并加 0.3 秒柔和淡出，防止超过 30 秒被 iOS 静音
-          def trim_and_fade_wav(src_wav, dst_wav, max_sec=28.5):
-              with wave.open(src_wav, 'rb') as rf:
-                  params = rf.getparams()
-                  sr = rf.getframerate()
-                  ch = rf.getnchannels()
-                  sw = rf.getsampwidth()
-                  max_frames = int(sr * max_sec)
-                  total_frames = min(rf.getnframes(), max_frames)
-                  raw = rf.readframes(total_frames)
+          @objc func testConnection(_ call: CAPPluginCall) {
+              let host = (call.getString("host") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+              let port = call.getInt("port") ?? 993
+              let email = (call.getString("email") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+              let authCode = (call.getString("authCode") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 
-              if sw == 2 and total_frames > 0:
-                  total_samples = total_frames * ch
-                  samples = list(struct.unpack('<' + 'h' * total_samples, raw))
-                  fade_frames = min(int(sr * 0.3), total_frames // 4)
-                  start_frame = total_frames - fade_frames
-                  for f in range(fade_frames):
-                      scale = 1.0 - (f / float(max(1, fade_frames)))
-                      base = (start_frame + f) * ch
-                      for c in range(ch):
-                          samples[base + c] = int(samples[base + c] * scale)
-                  raw = struct.pack('<' + 'h' * total_samples, *samples)
+              if host.isEmpty || email.isEmpty || authCode.isEmpty {
+                  call.reject("请完整填写 IMAP 服务器、邮箱账号与授权码")
+                  return
+              }
 
-              with wave.open(dst_wav, 'wb') as wf:
-                  wf.setparams(params)
-                  wf.writeframes(raw)
+              DispatchQueue.global(qos: .userInitiated).async {
+                  let client = ImapTlsClient(host: host, port: port)
+                  defer { client.close() }
+                  do {
+                      _ = try client.connect(timeout: 12.0)
+                      let u = ImapTlsClient.escapeQuoted(email)
+                      let p = ImapTlsClient.escapeQuoted(authCode)
+                      let login = try client.sendCommand("LOGIN \"\(u)\" \"\(p)\"")
+                      if !login.ok {
+                          call.reject("邮箱登录被拒绝，请确认已开启 IMAP 并填写正确的授权码")
+                          return
+                      }
+                      _ = try? client.sendCommand("ID (\"name\" \"CardGuardPro\" \"version\" \"1.0\" \"vendor\" \"CardGuard\")")
+                      let ex = try client.sendCommand("EXAMINE \"INBOX\"")
+                      if !ex.ok {
+                          call.reject("打开收件箱失败：\(ex.text)")
+                          return
+                      }
+                      let exStr = String(decoding: ex.raw, as: UTF8.self)
+                      let cntStr = ImapMimeDecoder.extractRegex(exStr, pattern: "\\*\\s+(\\d+)\\s+EXISTS") ?? "0"
+                      let inboxCount = Int(cntStr) ?? 0
+                      _ = try? client.sendCommand("LOGOUT", timeout: 4.0)
+                      call.resolve([
+                          "ok": true,
+                          "inboxCount": inboxCount,
+                          "message": "直连成功，收件箱共 \(inboxCount) 封邮件"
+                      ])
+                  } catch {
+                      call.reject(error.localizedDescription)
+                  }
+              }
+          }
 
-          # 3. 扫描仓库 sounds/ 目录，输出前台 Web 音频 + manifest.json + 后台原生 WAV
-          manifest = []
-          supported = ('.mp3', '.m4a', '.m4r', '.wav', '.aac', '.caf')
-          if os.path.isdir('sounds'):
-              files = sorted([
-                  f for f in os.listdir('sounds')
-                  if not f.startswith('.') and f.lower().endswith(supported)
-              ])
-              for idx, fname in enumerate(files, 1):
-                  src = os.path.join('sounds', fname)
-                  ext = os.path.splitext(fname)[1].lower()
-                  # 前台 WKWebView 统一使用 ASCII 文件名并将 .m4r 映射为 .m4a，防止中文名或后缀无法播放
-                  web_ext = '.m4a' if ext == '.m4r' else ext
-                  safe_web = f'custom_snd_{idx:02d}{web_ext}'
-                  shutil.copy2(src, os.path.join('www/sounds', safe_web))
+          @objc func fetchBillEmails(_ call: CAPPluginCall) {
+              let host = (call.getString("host") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+              let port = call.getInt("port") ?? 993
+              let email = (call.getString("email") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+              let authCode = (call.getString("authCode") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+              let keyword = (call.getString("keyword") ?? "账单").trimmingCharacters(in: .whitespacesAndNewlines)
+              let scanLimit = max(5, min(35, call.getInt("limit") ?? 25))
 
-                  base_name = os.path.splitext(fname)[0]
-                  safe_wav = f'custom_snd_{idx:02d}.wav'
-                  out_wav = os.path.join('native_sounds', safe_wav)
-                  raw_tmp = f'/tmp/raw_snd_{idx:02d}.wav'
-                  conv_src = src
-                  if ext == '.m4r':
-                      conv_src = f'/tmp/in_snd_{idx:02d}.m4a'
-                      shutil.copy2(src, conv_src)
+              if host.isEmpty || email.isEmpty || authCode.isEmpty {
+                  call.reject("请完整填写 IMAP 服务器、邮箱账号与授权码")
+                  return
+              }
 
-                  try:
-                      subprocess.run(
-                          ['afconvert', '-f', 'WAVE', '-d', 'LEI16@44100', '-c', '1', conv_src, raw_tmp],
-                          check=True
-                      )
-                      trim_and_fade_wav(raw_tmp, out_wav, max_sec=28.5)
-                  except Exception as exc:
-                      print(f'Warn: afconvert failed for {fname} ({exc}), using fallback alarm_ring.wav')
-                      shutil.copy2(default_wav, out_wav)
+              DispatchQueue.global(qos: .userInitiated).async {
+                  let client = ImapTlsClient(host: host, port: port)
+                  defer { client.close() }
+                  do {
+                      _ = try client.connect(timeout: 12.0)
+                      let u = ImapTlsClient.escapeQuoted(email)
+                      let p = ImapTlsClient.escapeQuoted(authCode)
+                      let login = try client.sendCommand("LOGIN \"\(u)\" \"\(p)\"")
+                      if !login.ok {
+                          call.reject("邮箱登录被拒绝，请确认已开启 IMAP 并填写正确的授权码")
+                          return
+                      }
+                      _ = try? client.sendCommand("ID (\"name\" \"CardGuardPro\" \"version\" \"1.0\" \"vendor\" \"CardGuard\")")
+                      let ex = try client.sendCommand("EXAMINE \"INBOX\"")
+                      if !ex.ok {
+                          call.reject("打开收件箱失败：\(ex.text)")
+                          return
+                      }
+                      let exStr = String(decoding: ex.raw, as: UTF8.self)
+                      let cntStr = ImapMimeDecoder.extractRegex(exStr, pattern: "\\*\\s+(\\d+)\\s+EXISTS") ?? "0"
+                      let inboxCount = Int(cntStr) ?? 0
+                      if inboxCount <= 0 {
+                          _ = try? client.sendCommand("LOGOUT", timeout: 4.0)
+                          call.resolve(["ok": true, "inboxCount": 0, "scannedCount": 0, "emails": []])
+                          return
+                      }
 
-                  manifest.append({
-                      'name': base_name,
-                      'file': fname,
-                      'url': f'sounds/{safe_web}',
-                      'wav': safe_wav
-                  })
+                      let startSeq = max(1, inboxCount - scanLimit + 1)
+                      let hdrRes = try client.sendCommand("FETCH \(startSeq):\(inboxCount) (BODY.PEEK[HEADER.FIELDS (SUBJECT FROM DATE)])", timeout: 16.0)
+                      let hdrStr = String(decoding: hdrRes.raw, as: UTF8.self)
 
-          with open('www/sounds/manifest.json', 'w', encoding='utf-8') as fp:
-              json.dump(manifest, fp, ensure_ascii=False, indent=2)
+                      var matched: [(seq: Int, subject: String, from: String, date: String)] = []
+                      let billHints = ["账单", "信用卡", "还款", "应还", "对账", "电子账单", "招商", "工商", "建设", "中国银行", "交通", "民生", "广发", "江西银行", "中信", "平安", "浦发", "光大", "兴业", "农业"]
 
-          print(f'Processed {len(manifest)} custom ringtone(s).')
-          PYEOF
+                      if let blockRe = try? NSRegularExpression(pattern: "\\*\\s+(\\d+)\\s+FETCH\\s+\\([^\\n]*\\n([\\s\\S]*?)(?=\\n\\*\\s+\\d+\\s+FETCH|\\nCG\\d{3}\\s+(?:OK|NO|BAD))") {
+                          let ns = hdrStr as NSString
+                          let ms = blockRe.matches(in: hdrStr, range: NSRange(location: 0, length: ns.length))
+                          for m in ms {
+                              let seq = Int(ns.substring(with: m.range(at: 1))) ?? 0
+                              let block = ns.substring(with: m.range(at: 2))
+                                  .replacingOccurrences(of: "\r\n ", with: " ")
+                                  .replacingOccurrences(of: "\r\n\t", with: " ")
+                              let rawSubj = ImapMimeDecoder.extractRegex(block, pattern: "(?im)^Subject:\\s*(.+)$") ?? ""
+                              let rawFrom = ImapMimeDecoder.extractRegex(block, pattern: "(?im)^From:\\s*(.+)$") ?? ""
+                              let rawDate = ImapMimeDecoder.extractRegex(block, pattern: "(?im)^Date:\\s*(.+)$") ?? ""
+                              let subj = ImapMimeDecoder.decodeRFC2047(rawSubj.trimmingCharacters(in: .whitespacesAndNewlines))
+                              let from = ImapMimeDecoder.decodeRFC2047(rawFrom.trimmingCharacters(in: .whitespacesAndNewlines))
+                              let haystack = "\(subj) \(from)"
+                              let hitCustom = !keyword.isEmpty && haystack.localizedCaseInsensitiveContains(keyword)
+                              let hitBill = billHints.contains { haystack.localizedCaseInsensitiveContains($0) }
+                              if seq > 0 && (hitCustom || hitBill) {
+                                  matched.append((seq, subj, from, rawDate.trimmingCharacters(in: .whitespacesAndNewlines)))
+                              }
+                          }
+                      }
 
-      - name: Initialize Capacitor iOS Project & Plugins
-        script: |
-          set -e
-          rm -rf node_modules ios package.json package-lock.json capacitor.config.json capacitor.config.ts
-          npm init -y
-          npm install --legacy-peer-deps \
-            @capacitor/core@6 \
-            @capacitor/cli@6 \
-            @capacitor/ios@6 \
-            @capacitor/local-notifications@6 \
-            capacitor-native-biometric
+                      var emailsOut: [[String: Any]] = []
+                      for item in matched.reversed().prefix(12) {
+                          if let bodyRes = try? client.sendCommand("FETCH \(item.seq) (BODY.PEEK[]<0.131072>)", timeout: 14.0), bodyRes.ok {
+                              let text = ImapMimeDecoder.extractPlainText(fromRawMessage: bodyRes.raw)
+                              emailsOut.append([
+                                  "subject": item.subject,
+                                  "from": item.from,
+                                  "date": item.date,
+                                  "text": text
+                              ])
+                          }
+                      }
 
-          npx cap init "卡管家Pro" "com.cardguard.pro" --web-dir www
-          npx cap add ios
+                      _ = try? client.sendCommand("LOGOUT", timeout: 4.0)
+                      call.resolve([
+                          "ok": true,
+                          "inboxCount": inboxCount,
+                          "scannedCount": inboxCount - startSeq + 1,
+                          "emails": emailsOut
+                      ])
+                  } catch {
+                      call.reject(error.localizedDescription)
+                  }
+              }
+          }
+      }
+      '''
 
-          PLIST="ios/App/App/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 卡管家Pro" "$PLIST" || \
-            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 卡管家Pro" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST" || \
-            /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string message" "$PLIST" || true
-          # 放行局域网 HTTP 与云端 HTTPS 请求，支持邮箱账单桥接服务联网接入
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true" "$PLIST" || \
-            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST"
+      ad = ad.rstrip() + '\n' + imap_swift.lstrip('\n')
+      with open(ad_path, 'w', encoding='utf-8') as f:
+          f.write(ad)
+      print('Injected native ImapDirectPlugin into iOS project successfully.')
+      SWIFTEOF
 
-          npx cap sync ios
+      PLIST="ios/App/App/Info.plist"
+      /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 卡管家Pro" "$PLIST" || \
+        /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 卡管家Pro" "$PLIST"
+      /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST" || \
+        /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 用于面容 ID 快速解锁您的信用卡账单与隐私数据" "$PLIST"
+      /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" "$PLIST" || true
+      /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string message" "$PLIST" || true
+      # 放行局域网 HTTP 与云端 HTTPS 请求，支持自定义接口同步
+      /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
+      /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true" "$PLIST" || \
+        /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST"
 
-      - name: Build Unsigned iOS App & Package IPA
-        script: |
-          set -e
-          cd ios/App
-          if [ -d "App.xcworkspace" ]; then
-            xcodebuild -workspace App.xcworkspace \
-              -scheme App \
-              -configuration Release \
-              -sdk iphoneos \
-              IPHONEOS_DEPLOYMENT_TARGET=15.0 \
-              CODE_SIGN_IDENTITY="" \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO \
-              -derivedDataPath build
-          else
-            xcodebuild -project App.xcodeproj \
-              -scheme App \
-              -configuration Release \
-              -sdk iphoneos \
-              IPHONEOS_DEPLOYMENT_TARGET=15.0 \
-              CODE_SIGN_IDENTITY="" \
-              CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO \
-              -derivedDataPath build
-          fi
+      npx cap sync ios
 
-          rm -rf Payload ../../CardGuardPro-unsigned.ipa
-          mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+  - name: Build Unsigned iOS App & Package IPA
+    script: |
+      set -e
+      cd ios/App
+      if [ -d "App.xcworkspace" ]; then
+        xcodebuild -workspace App.xcworkspace \
+          -scheme App \
+          -configuration Release \
+          -sdk iphoneos \
+          IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO \
+          CODE_SIGNING_ALLOWED=NO \
+          -derivedDataPath build
+      else
+        xcodebuild -project App.xcodeproj \
+          -scheme App \
+          -configuration Release \
+          -sdk iphoneos \
+          IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO \
+          CODE_SIGNING_ALLOWED=NO \
+          -derivedDataPath build
+      fi
 
-          # 将默认铃声与所有转码后的自定义原生 WAV 直接注入 App.app 根目录，确保锁屏推送 100% 识别
-          cp ../../native_sounds/*.wav Payload/App.app/
-          ls -lh Payload/App.app/*.wav
+      rm -rf Payload ../../CardGuardPro-unsigned.ipa
+      mkdir -p Payload
+      cp -r build/Build/Products/Release-iphoneos/App.app Payload/
 
-          zip -r ../../CardGuardPro-unsigned.ipa Payload
-          ls -lh ../../CardGuardPro-unsigned.ipa
+      # 将默认铃声与所有转码后的自定义原生 WAV 直接注入 App.app 根目录，确保锁屏推送 100% 识别
+      cp ../../native_sounds/*.wav Payload/App.app/
+      ls -lh Payload/App.app/*.wav
 
-    artifacts:
-      - CardGuardPro-unsigned.ipa
+      zip -r ../../CardGuardPro-unsigned.ipa Payload
+      ls -lh ../../CardGuardPro-unsigned.ipa
+
+artifacts:
+  - CardGuardPro-unsigned.ipa
