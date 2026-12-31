@@ -972,6 +972,8 @@
       color: rgba(255, 255, 255, 0.82);
       margin-top: 1px;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .cc-status-pill {
@@ -1778,37 +1780,8 @@
       { id: 'gold', label: '尊享黑金' }
     ];
 
-    /* 2 款内置特色合成铃声 + 18 款经典苹果铃声（已剔除之前要求删除的 17 款） */
-    const BUILTIN_FEATURED_RINGTONES = [
-      { id: 'featured_rhythm', name: '音乐节奏', match: ['音乐节奏', 'phantasticbeats', 'rhythm'] },
-      { id: 'featured_piano', name: '纯音乐轻快钢琴', match: ['纯音乐轻快钢琴', '轻快钢琴', 'are-you-sleeping', 'sleeping-jazz'] }
-    ];
-
-    const CLASSIC_APPLE_RINGTONES = [
-      { id: 'radar', name: '雷达' },
-      { id: 'reflection', name: '倒影' },
-      { id: 'opening', name: '开场' },
-      { id: 'apex', name: '顶点' },
-      { id: 'beacon', name: '信标' },
-      { id: 'bulletin', name: '公告' },
-      { id: 'by_the_seaside', name: '海滨' },
-      { id: 'chimes', name: '风铃' },
-      { id: 'circuit', name: '电路' },
-      { id: 'constellation', name: '星座' },
-      { id: 'cosmic', name: '宇宙' },
-      { id: 'crystals', name: '水晶' },
-      { id: 'hillside', name: '山坡' },
-      { id: 'illuminate', name: '照亮' },
-      { id: 'night_owl', name: '夜猫子' },
-      { id: 'playtime', name: '玩乐' },
-      { id: 'presto', name: '急板' },
-      { id: 'silk', name: '丝绸' }
-    ];
-
-    const RINGTONE_LOOP_MS = {
-      featured_rhythm: 3200,
-      featured_piano: 4800
-    };
+    /* 仅使用安装包 sounds/ 内置原版铃声与手机导入音频（预览环境无本地音频时自动使用兜底提示音） */
+    const FALLBACK_RINGTONE_ID = 'default_ring';
 
     const LEDGER_CATS = {
       expense: [
@@ -1963,7 +1936,7 @@
           lockEnabled: false,
           faceIdEnabled: true,
           pin: '0000',
-          defaultRingtone: 'radar',
+          defaultRingtone: FALLBACK_RINGTONE_ID,
           advanceDays: [3, 1, 0],
           ringtoneDrawerOpen: false,
           billApiUrl: '',
@@ -1990,7 +1963,7 @@
             limit: 50000,
             remindTime: '09:00',
             advanceDays: [3, 1, 0],
-            ringtone: 'featured_rhythm',
+            ringtone: FALLBACK_RINGTONE_ID,
             paidMonths: []
           },
           {
@@ -2004,7 +1977,7 @@
             limit: 30000,
             remindTime: '09:30',
             advanceDays: [5, 2, 0],
-            ringtone: 'radar',
+            ringtone: FALLBACK_RINGTONE_ID,
             paidMonths: []
           },
           {
@@ -2018,7 +1991,7 @@
             limit: 20000,
             remindTime: '08:30',
             advanceDays: [3, 1, 0],
-            ringtone: 'featured_piano',
+            ringtone: FALLBACK_RINGTONE_ID,
             paidMonths: [ym]
           }
         ],
@@ -2037,7 +2010,7 @@
             day: 15,
             remindTime: '09:00',
             advanceDays: [3, 1, 0],
-            ringtone: 'featured_piano',
+            ringtone: FALLBACK_RINGTONE_ID,
             note: '提前订蛋糕与鲜花'
           }
         ],
@@ -2049,7 +2022,7 @@
             time: '10:00',
             repeat: 'monthly',
             monthDays: [1, 15],
-            ringtone: 'radar',
+            ringtone: FALLBACK_RINGTONE_ID,
             enabled: true,
             note: '避免账户余额不足'
           },
@@ -2059,7 +2032,7 @@
             date: todayKey(),
             time: '08:00',
             repeat: 'daily',
-            ringtone: 'chimes',
+            ringtone: FALLBACK_RINGTONE_ID,
             enabled: false,
             note: '每日习惯打卡'
           }
@@ -2101,29 +2074,45 @@
     let activeAudioEl = null;
     let previewStopTimer = null;
 
-    function getAllValidRingtoneIds() {
-      return new Set([
-        ...BUILTIN_FEATURED_RINGTONES.map(r => r.id),
-        ...CLASSIC_APPLE_RINGTONES.map(r => r.id),
-        ...bundledSounds.map(s => s.id),
-        ...(state.customSoundsMeta || []).map(s => s.id)
-      ]);
+    function getPreferredBundledId(kind = 'default') {
+      if (!bundledSounds.length) return FALLBACK_RINGTONE_ID;
+      if (kind === 'birthday') {
+        const bdaySnd = bundledSounds.find(s => /生日|birthday/i.test(s.name));
+        if (bdaySnd) return bdaySnd.id;
+      }
+      return bundledSounds[0].id;
     }
 
-    function sanitizeRingtoneId(id) {
-      if (!id) return 'radar';
-      // 异步铃声库尚未加载完成前保留已有 ID，防止启动时被误重置为「雷达」
+    function getAllValidRingtoneIds() {
+      const ids = [
+        ...bundledSounds.map(s => s.id),
+        ...(state.customSoundsMeta || []).map(s => s.id)
+      ];
+      if (!ids.length) ids.push(FALLBACK_RINGTONE_ID);
+      return new Set(ids);
+    }
+
+    function sanitizeRingtoneId(id, kind = 'default') {
+      if (!id || id === FALLBACK_RINGTONE_ID) return getPreferredBundledId(kind);
+      // 异步铃声库尚未加载完成前保留已有 ID，防止启动时被误重置
       if (!bundledSoundsLoaded && String(id).startsWith('bundle_')) return id;
       if (!customSoundsLoaded && String(id).startsWith('usr_')) return id;
       const valid = getAllValidRingtoneIds();
-      return valid.has(id) ? id : 'radar';
+      return valid.has(id) ? id : getPreferredBundledId(kind);
     }
 
     function sanitizeAllRingtones() {
-      state.settings.defaultRingtone = sanitizeRingtoneId(state.settings.defaultRingtone);
-      state.cards.forEach(c => { c.ringtone = sanitizeRingtoneId(c.ringtone); });
-      state.birthdays.forEach(b => { b.ringtone = sanitizeRingtoneId(b.ringtone); });
-      state.events.forEach(e => { e.ringtone = sanitizeRingtoneId(e.ringtone); });
+      let changed = false;
+      const fix = (val, kind) => {
+        const next = sanitizeRingtoneId(val, kind);
+        if (next !== val) changed = true;
+        return next;
+      };
+      state.settings.defaultRingtone = fix(state.settings.defaultRingtone, 'default');
+      state.cards.forEach(c => { c.ringtone = fix(c.ringtone, 'card'); });
+      state.birthdays.forEach(b => { b.ringtone = fix(b.ringtone, 'birthday'); });
+      state.events.forEach(e => { e.ringtone = fix(e.ringtone, 'event'); });
+      return changed;
     }
 
     function loadState() {
@@ -2482,13 +2471,13 @@
     }
 
     /* ================================================================
-     * 4. 铃声引擎（内置原版 > 导入离线音频 > 高保真 Web Audio 合成）
+     * 4. 铃声引擎（纯内置原版音频 > 手机离线导入音频 > 轻量兜底提示音）
      * ================================================================ */
     function ensureAudio() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') audioCtx.resume().catch(() => {});
       return audioCtx;
     }
 
@@ -2496,7 +2485,7 @@
       const unlock = () => {
         try {
           const ctx = ensureAudio();
-          if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) ctx.resume().catch(() => {});
         } catch (e) {}
       };
       document.addEventListener('touchstart', unlock, { once: true, passive: true });
@@ -2527,6 +2516,7 @@
       if (activeAudioEl) {
         try {
           activeAudioEl.onended = null;
+          activeAudioEl.onerror = null;
           activeAudioEl.pause();
           activeAudioEl.currentTime = 0;
         } catch (e) {}
@@ -2535,20 +2525,19 @@
     }
 
     function getRingtoneName(id) {
-      const f = BUILTIN_FEATURED_RINGTONES.find(r => r.id === id);
-      if (f) return f.name;
-      const c = CLASSIC_APPLE_RINGTONES.find(r => r.id === id);
-      if (c) return c.name;
       const b = bundledSounds.find(s => s.id === id);
       if (b) return b.name;
       const u = (state.customSoundsMeta || []).find(s => s.id === id);
       if (u) return u.name;
-      return '雷达';
+      if (bundledSounds.length) return bundledSounds[0].name;
+      return '内置默认铃声';
     }
 
     function getNativeSoundFile(id) {
       const b = bundledSounds.find(s => s.id === id && s.wav);
       if (b && b.wav) return b.wav;
+      const firstBundled = bundledSounds.find(s => s.wav);
+      if (firstBundled && firstBundled.wav) return firstBundled.wav;
       return 'alarm_ring.wav';
     }
 
@@ -2566,83 +2555,56 @@
       osc.stop(ctx.currentTime + start + dur + 0.02);
     }
 
-    function playSynthRingtone(id) {
+    /* 仅在浏览器预览无 sounds/ 目录或音频解码异常时使用的轻柔和弦兜底 */
+    function playFallbackTone() {
       const ctx = ensureAudio();
       if (!ctx) return;
+      [
+        [880.0, 0.0, 0.22],
+        [1108.73, 0.2, 0.22],
+        [1318.51, 0.4, 0.28],
+        [1760.0, 0.72, 0.36]
+      ].forEach(([f, st, d]) => playToneNote(ctx, f, st, d, 'triangle', 0.15));
+    }
 
-      if (id === 'featured_rhythm') {
-        // 动感马林巴 + 轻快贝斯 + 节拍点
-        const marimba = [523.25, 659.25, 783.99, 659.25, 880, 783.99, 659.25, 587.33, 523.25, 659.25, 783.99, 1046.5, 987.77, 783.99, 659.25, 587.33];
-        marimba.forEach((f, i) => playToneNote(ctx, f, i * 0.18, 0.14, 'triangle', 0.18));
-        [0, 0.72, 1.44, 2.16].forEach(t => {
-          playToneNote(ctx, 110, t, 0.18, 'sine', 0.24);
-          playToneNote(ctx, 165, t + 0.36, 0.12, 'triangle', 0.08);
-        });
-        return;
+    function resolveAudioUrl(id) {
+      if (customAudioUrls[id]) return customAudioUrls[id];
+      if (bundledUrlMap[id]) return bundledUrlMap[id];
+      if (bundledSounds.length && bundledUrlMap[bundledSounds[0].id]) {
+        return bundledUrlMap[bundledSounds[0].id];
       }
-
-      if (id === 'featured_piano') {
-        // F 大调轻快钢琴爵士乐句
-        const melody = [
-          [349.23, 0.0, 0.28], [440.0, 0.3, 0.28], [523.25, 0.6, 0.32], [349.23, 0.95, 0.26],
-          [440.0, 1.25, 0.26], [523.25, 1.55, 0.26], [587.33, 1.85, 0.32], [698.46, 2.2, 0.4],
-          [659.25, 2.65, 0.28], [587.33, 2.95, 0.28], [523.25, 3.25, 0.34], [440.0, 3.62, 0.34],
-          [392.0, 4.0, 0.32], [349.23, 4.35, 0.4]
-        ];
-        melody.forEach(([f, st, d]) => {
-          playToneNote(ctx, f, st, d, 'triangle', 0.16);
-          playToneNote(ctx, f * 2, st, d * 0.6, 'sine', 0.05);
-        });
-        [0, 1.2, 2.4, 3.6].forEach(t => playToneNote(ctx, 174.61, t, 0.55, 'sine', 0.11));
-        return;
-      }
-
-      const patterns = {
-        radar: { notes: [1174.66, 1318.51, 1174.66, 1318.51, 1174.66, 1318.51], gap: 0.15, wave: 'sine' },
-        reflection: { notes: [659.25, 987.77, 783.99, 1318.51, 1174.66, 987.77], gap: 0.2, wave: 'triangle' },
-        opening: { notes: [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5], gap: 0.17, wave: 'triangle' },
-        apex: { notes: [880, 1108.73, 1318.51, 880, 1318.51], gap: 0.16, wave: 'sine' },
-        beacon: { notes: [1046.5, 1046.5, 783.99, 1046.5], gap: 0.24, wave: 'sine' },
-        bulletin: { notes: [783.99, 1046.5, 1318.51, 1046.5], gap: 0.18, wave: 'triangle' },
-        by_the_seaside: { notes: [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25], gap: 0.18, wave: 'triangle' },
-        chimes: { notes: [1046.5, 1318.51, 1567.98, 2093.0], gap: 0.24, wave: 'sine' },
-        circuit: { notes: [440, 659.25, 587.33, 880, 659.25, 1174.66], gap: 0.14, wave: 'square' },
-        constellation: { notes: [659.25, 880, 1174.66, 1318.51, 1760], gap: 0.22, wave: 'sine' },
-        cosmic: { notes: [392, 587.33, 783.99, 1174.66], gap: 0.28, wave: 'sine' },
-        crystals: { notes: [1318.51, 1567.98, 1975.53, 1567.98], gap: 0.18, wave: 'sine' },
-        hillside: { notes: [493.88, 659.25, 739.99, 987.77, 739.99], gap: 0.2, wave: 'triangle' },
-        illuminate: { notes: [587.33, 880, 1174.66, 1479.98], gap: 0.22, wave: 'triangle' },
-        night_owl: { notes: [392, 440, 523.25, 440, 392], gap: 0.24, wave: 'sine' },
-        playtime: { notes: [523.25, 783.99, 659.25, 880, 1046.5], gap: 0.14, wave: 'triangle' },
-        presto: { notes: [880, 987.77, 1174.66, 1318.51, 1174.66, 987.77], gap: 0.11, wave: 'triangle' },
-        silk: { notes: [440, 554.37, 659.25, 880, 659.25], gap: 0.26, wave: 'sine' }
-      };
-      const cfg = patterns[id] || patterns.radar;
-      cfg.notes.forEach((f, idx) => playToneNote(ctx, f, idx * cfg.gap, cfg.gap * 0.9, cfg.wave, cfg.wave === 'square' ? 0.06 : 0.16));
+      return '';
     }
 
     function playRingtoneOnce(id, onFinish) {
-      const url = customAudioUrls[id] || bundledUrlMap[id];
+      const url = resolveAudioUrl(id);
       if (url) {
         try {
           const audio = new Audio(url);
           audio.preload = 'auto';
+          audio.playsInline = true;
           activeAudioEl = audio;
+          let fellBack = false;
+          const fallback = () => {
+            if (fellBack) return;
+            fellBack = true;
+            if (activeAudioEl === audio) activeAudioEl = null;
+            playFallbackTone();
+            if (typeof onFinish === 'function') previewStopTimer = setTimeout(onFinish, 1400);
+          };
           audio.onended = () => {
             if (activeAudioEl === audio) activeAudioEl = null;
             if (typeof onFinish === 'function') onFinish();
           };
-          audio.play().catch(() => {
-            activeAudioEl = null;
-            playSynthRingtone(id);
-            if (typeof onFinish === 'function') previewStopTimer = setTimeout(onFinish, RINGTONE_LOOP_MS[id] || 1800);
-          });
+          audio.onerror = fallback;
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') p.catch(fallback);
           return true;
         } catch (e) {}
       }
-      playSynthRingtone(id);
+      playFallbackTone();
       if (typeof onFinish === 'function') {
-        previewStopTimer = setTimeout(onFinish, RINGTONE_LOOP_MS[id] || 1800);
+        previewStopTimer = setTimeout(onFinish, 1400);
       }
       return false;
     }
@@ -2655,22 +2617,29 @@
 
     function startAlarmLoop(id) {
       stopAlarmAudio();
-      const url = customAudioUrls[id] || bundledUrlMap[id];
+      const url = resolveAudioUrl(id);
       if (url) {
         try {
           const audio = new Audio(url);
           audio.loop = true;
+          audio.playsInline = true;
           activeAudioEl = audio;
-          audio.play().catch(() => {
-            activeAudioEl = null;
-            playSynthRingtone(id);
-            alarmLoopTimer = setInterval(() => playSynthRingtone(id), RINGTONE_LOOP_MS[id] || 2000);
-          });
+          let fellBack = false;
+          const fallbackLoop = () => {
+            if (fellBack) return;
+            fellBack = true;
+            if (activeAudioEl === audio) activeAudioEl = null;
+            playFallbackTone();
+            if (!alarmLoopTimer) alarmLoopTimer = setInterval(playFallbackTone, 2000);
+          };
+          audio.onerror = fallbackLoop;
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') p.catch(fallbackLoop);
           return;
         } catch (e) {}
       }
-      playSynthRingtone(id);
-      alarmLoopTimer = setInterval(() => playSynthRingtone(id), RINGTONE_LOOP_MS[id] || 2000);
+      playFallbackTone();
+      alarmLoopTimer = setInterval(playFallbackTone, 2000);
     }
 
     /* IndexedDB 本地离线原版音频存储 */
@@ -2721,8 +2690,9 @@
 
     function onSoundLoadersProgress() {
       if (!bundledSoundsLoaded || !customSoundsLoaded) return;
-      sanitizeAllRingtones();
-      if (currentTab === 'settings') render();
+      const changed = sanitizeAllRingtones();
+      if (changed) saveState(false);
+      if (currentTab === 'settings' || currentTab === 'life') render();
       if (!isLocked) syncNativeNotifications();
     }
 
@@ -2755,10 +2725,10 @@
         if (!res.ok) return;
         const manifest = await res.json();
         if (!Array.isArray(manifest)) return;
-        bundledSounds = manifest.map(item => {
-          const rawName = String(item.name || item.file || '原版铃声').replace(/\.[^.]+$/, '');
-          const matchedFeatured = BUILTIN_FEATURED_RINGTONES.find(r => r.match.some(k => rawName.toLowerCase().includes(k.toLowerCase())));
-          const id = item.id || (matchedFeatured ? matchedFeatured.id : `bundle_${rawName.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '_')}`);
+        bundledSounds = manifest.map((item, idx) => {
+          const rawName = String(item.name || item.file || `内置铃声${idx + 1}`).replace(/\.[^.]+$/, '');
+          const slug = rawName.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '_') || `snd_${idx + 1}`;
+          const id = item.id || `bundle_${slug}`;
           bundledUrlMap[id] = item.url || `sounds/${encodeURIComponent(item.file)}`;
           return { id, name: rawName, file: item.file, wav: item.wav || '' };
         });
@@ -2776,17 +2746,13 @@
       for (const file of files) {
         try {
           const baseName = file.name.replace(/\.[^.]+$/, '');
-          const lower = baseName.toLowerCase();
-          const matched = BUILTIN_FEATURED_RINGTONES.find(r => r.match.some(k => lower.includes(k.toLowerCase())));
-          const targetId = matched ? matched.id : `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const targetId = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
           const typedBlob = createTypedAudioBlob(file, file.name);
           await saveCustomSoundBlob(targetId, file.name, typedBlob);
           if (customAudioUrls[targetId]) URL.revokeObjectURL(customAudioUrls[targetId]);
           customAudioUrls[targetId] = URL.createObjectURL(typedBlob);
-          if (!matched) {
-            state.customSoundsMeta = (state.customSoundsMeta || []).filter(s => s.id !== targetId);
-            state.customSoundsMeta.push({ id: targetId, name: baseName });
-          }
+          state.customSoundsMeta = (state.customSoundsMeta || []).filter(s => s.id !== targetId);
+          state.customSoundsMeta.push({ id: targetId, name: baseName });
           count++;
         } catch (e) {}
       }
@@ -2803,17 +2769,10 @@
     }
 
     function buildRingtoneOptions(selectedId) {
-      const featuredIds = new Set(BUILTIN_FEATURED_RINGTONES.map(r => r.id));
-      const uniqueBundled = bundledSounds.filter(s => !featuredIds.has(s.id));
-      let html = `<optgroup label="特色内置铃声">`;
-      BUILTIN_FEATURED_RINGTONES.forEach(r => {
-        const tag = (customAudioUrls[r.id] || bundledUrlMap[r.id]) ? ' (原版)' : '';
-        html += `<option value="${r.id}" ${selectedId === r.id ? 'selected' : ''}>${escapeHtml(r.name)}${tag}</option>`;
-      });
-      html += `</optgroup>`;
-      if (uniqueBundled.length) {
-        html += `<optgroup label="安装包内置原版">`;
-        uniqueBundled.forEach(s => {
+      let html = '';
+      if (bundledSounds.length) {
+        html += `<optgroup label="安装包内置原版铃声">`;
+        bundledSounds.forEach(s => {
           html += `<option value="${s.id}" ${selectedId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`;
         });
         html += `</optgroup>`;
@@ -2825,11 +2784,9 @@
         });
         html += `</optgroup>`;
       }
-      html += `<optgroup label="经典苹果铃声">`;
-      CLASSIC_APPLE_RINGTONES.forEach(r => {
-        html += `<option value="${r.id}" ${selectedId === r.id ? 'selected' : ''}>${escapeHtml(r.name)}</option>`;
-      });
-      html += `</optgroup>`;
+      if (!html) {
+        html = `<option value="${FALLBACK_RINGTONE_ID}" selected>内置默认铃声（打包后自动加载 sounds/ 原版）</option>`;
+      }
       return html;
     }
 
@@ -2843,7 +2800,7 @@
     }
 
     function triggerAlarmOverlay(title, desc, ringtoneId) {
-      currentAlarmCtx = { title, desc, ringtoneId: ringtoneId || state.settings.defaultRingtone || 'radar' };
+      currentAlarmCtx = { title, desc, ringtoneId: ringtoneId || state.settings.defaultRingtone || getPreferredBundledId() };
       document.getElementById('alarmTitle').textContent = title;
       document.getElementById('alarmDesc').textContent = desc || '';
       document.getElementById('alarmOverlay').classList.add('open');
@@ -2866,7 +2823,7 @@
       }, 5 * 60 * 1000);
       const LN = getLocalNotifPlugin();
       if (LN) {
-        const snd = getNativeSoundFile(ctx.ringtoneId || state.settings.defaultRingtone || 'radar');
+        const snd = getNativeSoundFile(ctx.ringtoneId || state.settings.defaultRingtone || getPreferredBundledId());
         const t0 = Date.now() + 5 * 60 * 1000;
         LN.schedule({
           notifications: [
@@ -2890,7 +2847,7 @@
           showToast('请在系统设置中允许通知权限');
           return;
         }
-        const snd = getNativeSoundFile(state.settings.defaultRingtone || 'radar');
+        const snd = getNativeSoundFile(state.settings.defaultRingtone || getPreferredBundledId());
         const t0 = Date.now() + 5000;
         await LN.schedule({
           notifications: [
@@ -2920,15 +2877,18 @@
         if (!perm || perm.display !== 'granted') return;
         const pending = await LN.getPending();
         if (pending && Array.isArray(pending.notifications) && pending.notifications.length) {
-          await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+          // 保留正在计时的延后提醒 (9801+) 与推送测试 (9901+)，仅重建常规提醒队列
+          const regularIds = pending.notifications.filter(n => Number(n.id) < 9800).map(n => ({ id: n.id }));
+          if (regularIds.length) await LN.cancel({ notifications: regularIds });
         }
 
         const nowMs = Date.now();
         const jobs = [];
 
         state.cards.forEach(c => {
-          if (isCardPaid(c)) return;
           const due = getNextDueDate(c);
+          const dueYm = `${due.getFullYear()}-${pad(due.getMonth() + 1)}`;
+          if (isCardPaid(c, dueYm)) return;
           const [hh, mm] = String(c.remindTime || '09:00').split(':').map(Number);
           getCardAdvanceDays(c).forEach(adv => {
             const dt = new Date(due.getFullYear(), due.getMonth(), due.getDate() - adv, hh || 9, mm || 0, 0);
@@ -2990,8 +2950,10 @@
           const occ = getEventOccurrenceInfo(ev);
           if (occ.expired) return;
           const dt = new Date(occ.date.getFullYear(), occ.date.getMonth(), occ.date.getDate(), hh || 9, mm || 0, 0);
-          if (dt.getTime() <= nowMs + 5000 && ev.repeat === 'daily') {
-            dt.setDate(dt.getDate() + 1);
+          if (dt.getTime() <= nowMs + 5000) {
+            if (ev.repeat === 'daily') dt.setDate(dt.getDate() + 1);
+            else if (ev.repeat === 'weekly') dt.setDate(dt.getDate() + 7);
+            else if (ev.repeat === 'yearly') dt.setFullYear(dt.getFullYear() + 1);
           }
           if (dt.getTime() > nowMs + 5000) {
             jobs.push({
@@ -3036,8 +2998,11 @@
       if (triggeredMinuteCache.size > 120) triggeredMinuteCache.clear();
 
       for (const c of state.cards) {
-        if (isCardPaid(c) || c.remindTime !== hm) continue;
-        const diff = diffDaysFromToday(getNextDueDate(c));
+        if (c.remindTime !== hm) continue;
+        const due = getNextDueDate(c);
+        const dueYm = `${due.getFullYear()}-${pad(due.getMonth() + 1)}`;
+        if (isCardPaid(c, dueYm)) continue;
+        const diff = diffDaysFromToday(due);
         if (getCardAdvanceDays(c).includes(diff)) {
           const key = `card_${c.id}_${dayKey}_${hm}`;
           if (!triggeredMinuteCache.has(key)) {
@@ -3063,12 +3028,13 @@
         }
       }
 
-      const evToday = state.events.find(ev => ev.enabled && doesEventMatchDate(ev, now) && ev.time === hm);
-      if (evToday) {
-        const key = `ev_${evToday.id}_${dayKey}_${hm}`;
+      for (const ev of state.events) {
+        if (!ev.enabled || ev.time !== hm || !doesEventMatchDate(ev, now)) continue;
+        const key = `ev_${ev.id}_${dayKey}_${hm}`;
         if (!triggeredMinuteCache.has(key)) {
           triggeredMinuteCache.add(key);
-          triggerAlarmOverlay(evToday.title, evToday.note || '定时闹钟提醒时间到了', evToday.ringtone);
+          triggerAlarmOverlay(ev.title, ev.note || '定时闹钟提醒时间到了', ev.ringtone);
+          return;
         }
       }
     }
@@ -3078,14 +3044,21 @@
      * ================================================================ */
     function parseBillText(content) {
       if (!content) return null;
+      const scriptTagRe = new RegExp('<' + 'script[\\s\\S]*?<' + '/script>', 'gi');
+      const clean = String(content)
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(scriptTagRe, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\s+/g, ' ');
       const banks = ['招商银行', '建设银行', '工商银行', '农业银行', '中国银行', '交通银行', '中信银行', '光大银行', '民生银行', '平安银行', '浦发银行', '广发银行', '兴业银行', '华夏银行', '邮储银行', '花旗银行'];
-      const bank = banks.find(b => content.includes(b) || content.includes(b.replace('银行', ''))) || '信用卡账单';
-      const last4Match = content.match(/(?:尾号|末四位|卡号)(?:为|是)?[^\d]{0,6}(\d{4})/);
+      const bank = banks.find(b => clean.includes(b) || clean.includes(b.replace('银行', ''))) || '信用卡账单';
+      const last4Match = clean.match(/(?:尾号|末四位|卡号)(?:为|是)?[^\d]{0,6}(\d{4})/);
       // 扩展「本期应还总额/款项」等句式，避免前文「信用额度人民币…」抢先被误提取
-      const amtMatch = content.match(/(?:本期应还(?:总额|金额|款项)?|应还(?:总额|金额|款项)|合计应还|账单金额|总应还)(?:为|是)?\s*(?:人民币|RMB|¥|￥)?\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i)
-        || content.match(/(?:人民币|RMB|¥|￥)\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i);
-      const dueMatch = content.match(/(?:最后还款日|还款日|到期日)[^\d]{0,10}(?:\d{4}[年\-/])?(?:\d{1,2}[月\-/])?(\d{1,2})[日号]?/)
-        || content.match(/(?:\d{4}[年\-/])?(?:\d{1,2}[月\-/])(\d{1,2})[日号]?\s*(?:前还款|到期|还款)/);
+      const amtMatch = clean.match(/(?:本期应还(?:总额|金额|款项)?|应还(?:总额|金额|款项)|合计应还|账单金额|总应还)(?:为|是)?\s*(?:人民币|RMB|¥|￥)?\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i)
+        || clean.match(/(?:人民币|RMB|¥|￥)\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i);
+      const dueMatch = clean.match(/(?:最后还款日|还款日|到期日)[^\d]{0,10}(?:\d{4}[年\-/])?(?:\d{1,2}[月\-/])?(\d{1,2})[日号]?/)
+        || clean.match(/(?:\d{4}[年\-/])?(?:\d{1,2}[月\-/])(\d{1,2})[日号]?\s*(?:前还款|到期|还款)/);
 
       const rawAmt = amtMatch ? (amtMatch[1] || '') : '';
       const amount = rawAmt ? parseFloat(rawAmt.replace(/,/g, '')) : 0;
@@ -3124,7 +3097,7 @@
           limit: Math.max(20000, Math.ceil((parsed.amount || 10000) / 10000) * 15000),
           remindTime: '09:00',
           advanceDays: [3, 1, 0],
-          ringtone: state.settings.defaultRingtone || 'radar',
+          ringtone: state.settings.defaultRingtone || getPreferredBundledId('card'),
           paidMonths: []
         });
       }
@@ -3723,10 +3696,10 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
             </div>
           </div>
           <div class="bento-card bento-purple" onclick="openEventModal()">
-            <div class="bento-lbl">${iosIcon('alarm', 13)}<span>待响闹钟 (${activeEvents.length})</span></div>
+            <div class="bento-lbl">${iosIcon('alarm', 13)}<span id="bentoAlarmCount">待响闹钟 (${activeEvents.length})</span></div>
             <div>
-              <div class="bento-val">${nextEv ? escapeHtml(nextEv.title) : '全部已暂停'}</div>
-              <div class="bento-sub num">${nextEvOcc ? `${nextEv.time} · ${nextEvOcc.diff === 0 ? '今天' : `${nextEvOcc.diff}天后`}` : '点击新建闹钟'}</div>
+              <div class="bento-val" id="bentoAlarmTitle">${nextEv ? escapeHtml(nextEv.title) : '全部已暂停'}</div>
+              <div class="bento-sub num" id="bentoAlarmSub">${nextEvOcc ? `${nextEv.time} · ${nextEvOcc.diff === 0 ? '今天' : `${nextEvOcc.diff}天后`}` : '点击新建闹钟'}</div>
             </div>
           </div>
         </div>
@@ -3790,6 +3763,15 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
       const card = document.getElementById(`evCard_${id}`);
       if (sw) sw.classList.toggle('on', item.enabled);
       if (card) card.classList.toggle('dim', !item.enabled);
+      const activeEvents = state.events.filter(e => e.enabled && !getEventOccurrenceInfo(e).expired);
+      const nextEv = [...activeEvents].sort((a, b) => getEventOccurrenceInfo(a).diff - getEventOccurrenceInfo(b).diff)[0];
+      const nextEvOcc = nextEv ? getEventOccurrenceInfo(nextEv) : null;
+      const cntEl = document.getElementById('bentoAlarmCount');
+      const ttlEl = document.getElementById('bentoAlarmTitle');
+      const subEl = document.getElementById('bentoAlarmSub');
+      if (cntEl) cntEl.textContent = `待响闹钟 (${activeEvents.length})`;
+      if (ttlEl) ttlEl.textContent = nextEv ? nextEv.title : '全部已暂停';
+      if (subEl) subEl.textContent = nextEvOcc ? `${nextEv.time} · ${nextEvOcc.diff === 0 ? '今天' : `${nextEvOcc.diff}天后`}` : '点击新建闹钟';
       saveState(true);
       renderBottomTabBar();
     }
@@ -4066,17 +4048,18 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
 
     function renderSettingsPage() {
       const drawerOpen = !!state.settings.ringtoneDrawerOpen;
-      const featuredIds = new Set(BUILTIN_FEATURED_RINGTONES.map(r => r.id));
-      const uniqueBundled = bundledSounds.filter(s => !featuredIds.has(s.id));
+      const curDefaultRing = state.settings.defaultRingtone || getPreferredBundledId();
 
-      const bundledButtons = uniqueBundled.length ? `
-        <div style="font-size:12px;font-weight:700;color:var(--green);margin:10px 0 6px;display:flex;align-items:center;gap:5px">${iosIcon('music', 13)}<span>安装包内置原版音频</span></div>
+      const bundledButtons = bundledSounds.length ? `
         <div class="row-wrap">
-          ${uniqueBundled.map(s => `<button type="button" class="chip" onclick="previewSound('${s.id}')">${iosIcon('music', 12)}<span>${escapeHtml(s.name)}</span></button>`).join('')}
-        </div>` : '';
+          ${bundledSounds.map(s => `<button type="button" class="chip" style="border-color:rgba(0,122,255,0.3);color:var(--primary)" onclick="previewSound('${s.id}')">${iosIcon('music', 12)}<span>${escapeHtml(s.name)}</span></button>`).join('')}
+        </div>` : `
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.5;padding:4px 0">
+          当前为网页预览模式，暂未读取到安装包内的 <code style="font-family:monospace">sounds/</code> 目录；通过 Codemagic 打包安装到 iPhone 后，将自动加载你在仓库上传的全部内置原版铃声。
+        </div>`;
 
       const customImportedButtons = (state.customSoundsMeta || []).length ? `
-        <div style="font-size:12px;font-weight:700;color:var(--purple);margin:10px 0 6px;display:flex;align-items:center;gap:5px">${iosIcon('folder', 13)}<span>已导入自定义音频（永久本地保存）</span></div>
+        <div style="font-size:12px;font-weight:700;color:var(--purple);margin:12px 0 6px;display:flex;align-items:center;gap:5px">${iosIcon('folder', 13)}<span>手机已导入音频（永久本地保存）</span></div>
         <div class="row-wrap">
           ${(state.customSoundsMeta || []).map(s => `
             <span class="chip" style="border-color:rgba(175,82,222,0.3);color:var(--purple)">
@@ -4118,7 +4101,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           </div>
         </div>
 
-        <div class="section-hd"><span>提醒与苹果铃声库</span></div>
+        <div class="section-hd"><span>提醒与内置原版铃声</span></div>
         <div class="card-group">
           <div class="ios-row static" style="flex-direction:column;align-items:stretch;gap:8px">
             <div class="ios-row-left">
@@ -4126,8 +4109,8 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
               <div style="font-size:15px;font-weight:600">默认闹钟铃声</div>
             </div>
             <div style="display:flex;gap:8px;align-items:center">
-              <select class="select" style="flex:1" onchange="setDefaultRingtone(this.value)">${buildRingtoneOptions(state.settings.defaultRingtone || 'radar')}</select>
-              <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(state.settings.defaultRingtone || 'radar')">试听</button>
+              <select class="select" style="flex:1" onchange="setDefaultRingtone(this.value)">${buildRingtoneOptions(curDefaultRing)}</select>
+              <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(state.settings.defaultRingtone || getPreferredBundledId())">试听</button>
             </div>
           </div>
 
@@ -4135,8 +4118,8 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
             <div class="ios-row-left">
               <span class="sf-badge bg-pink">${iosIcon('music', 17)}</span>
               <div>
-                <div style="font-size:15px;font-weight:600">苹果铃声库（20 款 + 原版导入）</div>
-                <div style="font-size:12px;color:var(--text-muted)">${drawerOpen ? '点击收起铃声列表' : '点击展开试听或导入原版音频'}</div>
+                <div style="font-size:15px;font-weight:600">内置原版铃声库${bundledSounds.length ? `（${bundledSounds.length} 首）` : ''}</div>
+                <div style="font-size:12px;color:var(--text-muted)">${drawerOpen ? '点击收起铃声试听与导入' : '点击试听内置原版音频或从手机导入'}</div>
               </div>
             </div>
             <span style="color:#C7C7CC;transform:rotate(${drawerOpen ? 90 : 0}deg);transition:transform 0.16s ease">${iosIcon('chevRight', 18)}</span>
@@ -4145,30 +4128,18 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           ${drawerOpen ? `
             <div style="padding:12px 14px;background:#FAFAFC;border-bottom:0.5px solid var(--line)">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <span style="font-size:12px;font-weight:700;color:var(--primary)">内置特色合成铃声（点击试听）</span>
+                <span style="font-size:12px;font-weight:700;color:var(--primary)">安装包内置原版铃声（支持锁屏与前台响铃）</span>
                 <button type="button" class="btn-soft btn-sm" style="border:none;font-size:12px;font-weight:700;cursor:pointer" onclick="stopAlarmAudio();showToast('已停止试听')">停止</button>
               </div>
-              <div class="row-wrap">
-                ${BUILTIN_FEATURED_RINGTONES.map(r => {
-                  const hasOrig = !!(customAudioUrls[r.id] || bundledUrlMap[r.id]);
-                  return `<button type="button" class="chip" style="border-color:rgba(0,122,255,0.3);color:var(--primary)" onclick="previewSound('${r.id}')">${iosIcon('music', 12)}<span>${escapeHtml(r.name)}${hasOrig ? ' ✓' : ''}</span></button>`;
-                }).join('')}
-              </div>
-
-              <div style="font-size:12px;font-weight:700;color:var(--text-sub);margin:12px 0 6px">经典苹果铃声（18 款）</div>
-              <div class="row-wrap">
-                ${CLASSIC_APPLE_RINGTONES.map(r => `<button type="button" class="chip" onclick="previewSound('${r.id}')">${escapeHtml(r.name)}</button>`).join('')}
-              </div>
-
               ${bundledButtons}
               ${customImportedButtons}
 
               <button type="button" class="btn btn-soft" style="width:100%;margin-top:12px;min-height:40px;font-size:13.5px" onclick="document.getElementById('soundImportInput').click()">
-                ${iosIcon('folder', 16)}<span>导入原版音频（支持多选 .mp3 / .m4a / .m4r / .wav）</span>
+                ${iosIcon('folder', 16)}<span>从手机导入本地音频（.mp3 / .m4a / .m4r / .wav）</span>
               </button>
             </div>` : ''}
 
-          <div class="ios-row" onclick="triggerAlarmOverlay('响铃测试', '这是前台全屏响铃与悬浮提示测试', state.settings.defaultRingtone || 'radar')">
+          <div class="ios-row" onclick="triggerAlarmOverlay('响铃测试', '这是前台全屏响铃与悬浮提示测试', state.settings.defaultRingtone || getPreferredBundledId())">
             <div class="ios-row-left">
               <span class="sf-badge bg-orange">${iosIcon('alarm', 17)}</span>
               <div style="font-size:15px;font-weight:600">前台全屏闹钟测试</div>
@@ -4452,7 +4423,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         <div class="field">
           <label>提醒铃声</label>
           <div style="display:flex;gap:8px">
-            <select class="select" style="flex:1" id="f_ring">${buildRingtoneOptions(c ? c.ringtone : (state.settings.defaultRingtone || 'radar'))}</select>
+            <select class="select" style="flex:1" id="f_ring">${buildRingtoneOptions(c ? c.ringtone : (state.settings.defaultRingtone || getPreferredBundledId('card')))}</select>
             <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(document.getElementById('f_ring').value)">试听</button>
           </div>
         </div>
@@ -4614,7 +4585,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         <div class="field">
           <label>提醒铃声</label>
           <div style="display:flex;gap:8px">
-            <select class="select" style="flex:1" id="b_ring">${buildRingtoneOptions(b ? b.ringtone : (state.settings.defaultRingtone || 'featured_piano'))}</select>
+            <select class="select" style="flex:1" id="b_ring">${buildRingtoneOptions(b ? b.ringtone : getPreferredBundledId('birthday'))}</select>
             <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(document.getElementById('b_ring').value)">试听</button>
           </div>
         </div>
@@ -4766,7 +4737,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         <div class="field">
           <label>提醒铃声</label>
           <div style="display:flex;gap:8px">
-            <select class="select" style="flex:1" id="e_ring">${buildRingtoneOptions(ev ? ev.ringtone : (state.settings.defaultRingtone || 'radar'))}</select>
+            <select class="select" style="flex:1" id="e_ring">${buildRingtoneOptions(ev ? ev.ringtone : (state.settings.defaultRingtone || getPreferredBundledId('event')))}</select>
             <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(document.getElementById('e_ring').value)">试听</button>
           </div>
         </div>
@@ -4924,6 +4895,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
       openActionSheet('清空所有数据并恢复默认示例？（建议先导出备份）', [
         { label: '确认清空并重置', destructive: true, action: () => {
           state = createDefaultState();
+          sanitizeAllRingtones();
           saveState(true);
           render();
           showToast('已重置为初始示例数据');
@@ -5133,6 +5105,24 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
 
         window.addEventListener('online', () => { if (currentTab === 'mail') render(); });
         window.addEventListener('offline', () => { if (currentTab === 'mail') render(); });
+
+        // 从手机后台返回前台时唤醒音频并刷新跨天倒计时与后台推送
+        let lastHiddenAt = 0;
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            lastHiddenAt = Date.now();
+            return;
+          }
+          updateMockClock();
+          if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+            audioCtx.resume().catch(() => {});
+          }
+          const modalOpen = document.getElementById('modalBackdrop').classList.contains('open');
+          if (!modalOpen && !isLocked && lastHiddenAt && Date.now() - lastHiddenAt > 30000) {
+            render();
+            syncNativeNotifications();
+          }
+        });
 
         if (state.settings.lockEnabled) {
           isLocked = true;
