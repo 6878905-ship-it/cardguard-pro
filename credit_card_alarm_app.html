@@ -246,16 +246,17 @@
       height: 36px;
       border-radius: 999px;
       border: none;
-      background: rgba(0, 122, 255, 0.1);
+      background: rgba(255, 255, 255, 0.92);
       color: var(--primary);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       padding: 0;
-      transition: opacity 0.12s ease;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), 0 0 0 0.5px rgba(60, 60, 67, 0.08);
+      transition: opacity 0.12s ease, transform 0.12s ease;
     }
-    .icon-btn:active { opacity: 0.6; }
+    .icon-btn:active { opacity: 0.65; transform: scale(0.94); }
 
     .back-btn {
       display: inline-flex;
@@ -282,6 +283,12 @@
       padding: 4px 16px calc(var(--safe-bottom) + 86px);
     }
     .main-scroll::-webkit-scrollbar { display: none; }
+    .app-shell.kb-open .main-scroll {
+      padding-bottom: calc(var(--safe-bottom) + 230px);
+    }
+    .app-shell.kb-open .modal-body {
+      padding-bottom: calc(210px + var(--safe-bottom));
+    }
 
     /* 仅在真正切换底栏页面时做极轻微透明度淡入，避免页内点击闪烁位移 */
     .page-fade {
@@ -379,10 +386,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 14px 2px 8px;
-      font-size: 13px;
+      margin: 16px 4px 10px;
+      font-size: 14px;
       font-weight: 700;
-      color: var(--text-sub);
+      letter-spacing: -0.01em;
+      color: #3A3A3C;
     }
 
     .section-hd .link-btn {
@@ -776,12 +784,15 @@
     .hero-card {
       position: relative;
       overflow: hidden;
-      border-radius: 22px;
-      padding: 18px;
+      border-radius: 24px;
+      padding: 20px 18px 18px;
       margin-bottom: 12px;
       color: #FFFFFF;
-      background: radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.24) 0%, transparent 44%), linear-gradient(135deg, #0A84FF 0%, #5856D6 62%, #3730A3 100%);
-      box-shadow: 0 12px 28px rgba(10, 132, 255, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      background:
+        radial-gradient(circle at 90% 8%, rgba(125, 211, 252, 0.34) 0%, transparent 42%),
+        radial-gradient(circle at 12% 100%, rgba(167, 139, 250, 0.28) 0%, transparent 48%),
+        linear-gradient(135deg, #0A84FF 0%, #4F46E5 56%, #312E81 100%);
+      box-shadow: 0 14px 32px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.34);
     }
     .hero-card > * {
       position: relative;
@@ -790,11 +801,11 @@
     .hero-card::after {
       content: "";
       position: absolute;
-      width: 180px;
-      height: 180px;
+      width: 190px;
+      height: 190px;
       border-radius: 50%;
-      right: -52px;
-      bottom: -68px;
+      right: -54px;
+      bottom: -74px;
       background: rgba(255, 255, 255, 0.08);
       pointer-events: none;
     }
@@ -803,48 +814,61 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12.5px;
+      font-size: 13px;
       color: rgba(255, 255, 255, 0.88);
       font-weight: 600;
     }
 
     .hero-pill {
-      padding: 2px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.18);
+      border: 0.5px solid rgba(255, 255, 255, 0.24);
       font-size: 11px;
       font-weight: 700;
       color: #FFFFFF;
     }
 
     .hero-amount {
-      font-size: 36px;
+      font-size: 38px;
       font-weight: 800;
-      line-height: 1.1;
-      margin: 6px 0 10px;
-      letter-spacing: -0.025em;
+      line-height: 1.08;
+      margin: 8px 0 12px;
+      letter-spacing: -0.03em;
+      text-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+    }
+
+    .hero-card .progress-track {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+    .hero-card .progress-fill {
+      background: linear-gradient(90deg, #E0F2FE 0%, #FFFFFF 100%);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
     }
 
     .hero-sub-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 9px;
-      margin-top: 12px;
+      gap: 10px;
+      margin-top: 15px;
     }
 
     .hero-sub-tile {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.14);
       border: 0.5px solid rgba(255, 255, 255, 0.22);
-      border-radius: 13px;
-      padding: 9px 11px;
+      border-radius: 14px;
+      padding: 10px 12px;
+      min-width: 0;
     }
     .hero-sub-tile .lbl {
       font-size: 11px;
       color: rgba(255, 255, 255, 0.78);
       margin-bottom: 3px;
+      font-weight: 500;
     }
     .hero-sub-tile .val {
-      font-size: 13.5px;
+      font-size: 14.5px;
       font-weight: 700;
       color: #FFFFFF;
       white-space: nowrap;
@@ -852,50 +876,81 @@
       text-overflow: ellipsis;
     }
 
-    /* 邮箱账单中心快捷入口 */
+    /* 银行快捷选择与可视化卡面色块选择器 */
+    .theme-swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 4px;
+    }
+    .theme-swatch {
+      position: relative;
+      height: 44px;
+      border-radius: 11px;
+      border: 2px solid transparent;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0 4px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    }
+    .theme-swatch.active {
+      border-color: #1C1C1E;
+      box-shadow: 0 0 0 2px #FFFFFF inset, 0 4px 10px rgba(0, 122, 255, 0.26);
+    }
+    .theme-swatch:active { opacity: 0.8; }
+
+    /* 邮箱账单中心快捷入口（极简精致单行卡片） */
     .mail-entry {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px 14px;
-      margin-bottom: 10px;
-      border-radius: 16px;
+      padding: 12px 15px;
+      margin-bottom: 12px;
+      border-radius: 18px;
       background: var(--surface);
-      box-shadow: var(--shadow-card);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(60, 60, 67, 0.06);
       cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.12s ease;
     }
-    .mail-entry:active { background: #F5F5F7; }
+    .mail-entry:active { background: #F5F5F7; transform: scale(0.99); }
 
     /* 紧凑精致 Apple Wallet 信用卡卡片（一屏可清爽展示多张） */
     .cc-card {
       position: relative;
       overflow: hidden;
-      border-radius: 18px;
-      padding: 13px 15px;
-      margin-bottom: 10px;
+      border-radius: 20px;
+      padding: 15px 16px;
+      margin-bottom: 11px;
       color: #FFFFFF;
+      background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 60%, #1E3A8A 100%);
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      transition: opacity 0.12s ease;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: opacity 0.12s ease, transform 0.12s ease;
     }
-    .cc-card:active { opacity: 0.9; }
+    .cc-card:active { opacity: 0.92; transform: scale(0.988); }
     .cc-card::before {
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(125deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 38%, transparent 56%);
+      background: linear-gradient(125deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 36%, transparent 56%);
       pointer-events: none;
     }
     .cc-card::after {
       content: "";
       position: absolute;
-      width: 130px;
-      height: 130px;
+      width: 146px;
+      height: 146px;
       border-radius: 50%;
-      right: -36px;
-      bottom: -48px;
-      background: rgba(255, 255, 255, 0.11);
+      right: -38px;
+      bottom: -56px;
+      background: rgba(255, 255, 255, 0.1);
       pointer-events: none;
     }
     .cc-card > * {
@@ -903,18 +958,22 @@
       z-index: 1;
     }
 
-    .cc-theme-red { background: linear-gradient(135deg, #E11D48 0%, #B91C1C 100%); }
-    .cc-theme-blue { background: linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%); }
-    .cc-theme-green { background: linear-gradient(135deg, #059669 0%, #065F46 100%); }
-    .cc-theme-navy { background: linear-gradient(135deg, #334155 0%, #0F172A 100%); }
-    .cc-theme-purple { background: linear-gradient(135deg, #7C3AED 0%, #4C1D95 100%); }
-    .cc-theme-orange { background: linear-gradient(135deg, #EA580C 0%, #9A3412 100%); }
-    .cc-theme-teal { background: linear-gradient(135deg, #0D9488 0%, #115E59 100%); }
-    .cc-theme-gold { background: linear-gradient(135deg, #57534E 0%, #1C1917 100%); }
+    /* 8 家常用银行高区分度渐变卡面（红 / 湖青 / 翡翠绿 / 玫紫 / 黑金 / 深靛 / 琥珀橙 / 宝石蓝） */
+    .cc-theme-red, .cc-theme-icbc { background: linear-gradient(135deg, #EF4444 0%, #B91C1C 62%, #7F1D1D 100%); }
+    .cc-theme-teal, .cc-theme-jxbank { background: linear-gradient(135deg, #06B6D4 0%, #0891B2 58%, #155E75 100%); }
+    .cc-theme-green, .cc-theme-cmbc { background: linear-gradient(135deg, #10B981 0%, #059669 58%, #065F46 100%); }
+    .cc-theme-purple, .cc-theme-cmb { background: linear-gradient(135deg, #C026D3 0%, #9333EA 58%, #581C87 100%); }
+    .cc-theme-gold, .cc-theme-boc {
+      background: linear-gradient(135deg, #3F3F46 0%, #27272A 55%, #18181B 100%);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24), inset 0 0 0 1px rgba(251, 191, 36, 0.45);
+    }
+    .cc-theme-navy, .cc-theme-bocom { background: linear-gradient(135deg, #4338CA 0%, #1E3A8A 58%, #0F172A 100%); }
+    .cc-theme-orange, .cc-theme-cgb { background: linear-gradient(135deg, #FB923C 0%, #EA580C 58%, #9A3412 100%); }
+    .cc-theme-blue, .cc-theme-ccb { background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 60%, #1E3A8A 100%); }
 
     .cc-card.is-paid {
       opacity: 0.78;
-      filter: saturate(0.65);
+      filter: saturate(0.68);
     }
 
     .cc-top {
@@ -927,19 +986,19 @@
     .cc-bank-wrap {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       min-width: 0;
     }
 
     .cc-chip {
-      width: 28px;
-      height: 20px;
-      border-radius: 5px;
-      background: linear-gradient(135deg, #FDE68A 0%, #D97706 100%);
-      border: 0.5px solid rgba(255, 255, 255, 0.55);
+      width: 30px;
+      height: 21px;
+      border-radius: 5.5px;
+      background: linear-gradient(135deg, #FEF08A 0%, #F59E0B 55%, #B45309 100%);
+      border: 0.5px solid rgba(255, 255, 255, 0.6);
       flex-shrink: 0;
       position: relative;
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.65), 0 1px 3px rgba(0, 0, 0, 0.18);
     }
     .cc-chip::before, .cc-chip::after {
       content: "";
@@ -947,66 +1006,77 @@
       background: rgba(120, 53, 15, 0.35);
     }
     .cc-chip::before {
-      left: 7px;
+      left: 8px;
       top: 0;
       bottom: 0;
       width: 0.8px;
     }
     .cc-chip::after {
-      right: 7px;
+      right: 8px;
       top: 0;
       bottom: 0;
       width: 0.8px;
     }
 
     .cc-bank-name {
-      font-size: 15px;
+      font-size: 15.5px;
       font-weight: 800;
-      line-height: 1.2;
+      line-height: 1.22;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 5px;
     }
     .cc-bank-meta {
       font-size: 11px;
       color: rgba(255, 255, 255, 0.82);
-      margin-top: 1px;
+      margin-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     .cc-status-pill {
-      padding: 3px 8px;
+      padding: 3.5px 9px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
       white-space: nowrap;
       flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
     }
     .cc-status-normal { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
     .cc-status-urgent { background: #FEF3C7; color: #92400E; }
     .cc-status-today { background: #FEE2E2; color: #991B1B; }
-    .cc-status-paid { background: rgba(52, 199, 89, 0.92); color: #FFFFFF; }
+    .cc-status-paid { background: rgba(52, 199, 89, 0.94); color: #FFFFFF; }
 
     .cc-bottom {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 14px;
     }
 
     .cc-amount-lbl {
-      font-size: 10.5px;
-      color: rgba(255, 255, 255, 0.78);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.8);
       line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .cc-amount {
-      font-size: 24px;
+      font-size: clamp(21px, 6vw, 26px);
       font-weight: 800;
-      line-height: 1.1;
-      margin-top: 2px;
+      line-height: 1.08;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 6px rgba(15, 23, 42, 0.16);
     }
 
     .cc-actions-right {
@@ -1020,10 +1090,10 @@
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      padding: 4px 7px;
+      padding: 5px 8px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.2);
-      color: rgba(255, 255, 255, 0.92);
+      background: rgba(0, 0, 0, 0.22);
+      color: rgba(255, 255, 255, 0.94);
       font-size: 11px;
       font-weight: 600;
     }
@@ -1037,13 +1107,13 @@
       color: #FFFFFF;
       font-size: 12px;
       font-weight: 700;
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
       cursor: pointer;
     }
     .cc-pay-btn.paid {
-      background: rgba(52, 199, 89, 0.9);
-      border-color: rgba(255, 255, 255, 0.6);
+      background: rgba(52, 199, 89, 0.92);
+      border-color: rgba(255, 255, 255, 0.65);
     }
     .cc-pay-btn:active { opacity: 0.72; }
 
@@ -1770,15 +1840,32 @@
     const STORAGE_KEY = 'cardguard_pro_state_v3';
 
     const CARD_THEMES = [
-      { id: 'red', label: '招行红' },
-      { id: 'blue', label: '建行蓝' },
-      { id: 'green', label: '农行绿' },
-      { id: 'navy', label: '深海黑蓝' },
-      { id: 'purple', label: '流光紫' },
-      { id: 'orange', label: '活力橙' },
-      { id: 'teal', label: '晴空青' },
-      { id: 'gold', label: '尊享黑金' }
+      { id: 'red', label: '工行中国红', short: '工行红' },
+      { id: 'teal', label: '江西湖光青', short: '湖光青' },
+      { id: 'green', label: '民生翡翠绿', short: '翡翠绿' },
+      { id: 'purple', label: '招行流光紫', short: '招行紫' },
+      { id: 'gold', label: '中行尊享黑金', short: '黑金' },
+      { id: 'navy', label: '交行深海靛', short: '深海靛' },
+      { id: 'orange', label: '广发琥珀橙', short: '琥珀橙' },
+      { id: 'blue', label: '建行宝石蓝', short: '宝石蓝' }
     ];
+
+    const BANK_PRESETS = [
+      { name: '工商银行', theme: 'red' },
+      { name: '江西银行', theme: 'teal' },
+      { name: '民生银行', theme: 'green' },
+      { name: '招商银行', theme: 'purple' },
+      { name: '中国银行', theme: 'gold' },
+      { name: '交通银行', theme: 'navy' },
+      { name: '广发银行', theme: 'orange' },
+      { name: '建设银行', theme: 'blue' }
+    ];
+
+    function getSuggestedThemeForBank(bankName) {
+      const s = String(bankName || '');
+      const hit = BANK_PRESETS.find(b => s.includes(b.name) || s.includes(b.name.replace('银行', '')));
+      return hit ? hit.theme : '';
+    }
 
     /* 仅使用安装包 sounds/ 内置原版铃声与手机导入音频（预览环境无本地音频时自动使用兜底提示音） */
     const FALLBACK_RINGTONE_ID = 'default_ring';
@@ -1941,7 +2028,7 @@
           ringtoneDrawerOpen: false,
           billApiUrl: '',
           billApiToken: '',
-          mailSyncMode: 'imap_bridge',
+          mailSyncMode: 'imap_direct',
           mailProvider: 'qq',
           mailHost: 'imap.qq.com',
           mailPort: 993,
@@ -1956,7 +2043,7 @@
             id: 'card_demo_1',
             bank: '招商银行',
             last4: '6821',
-            theme: 'red',
+            theme: 'purple',
             statementDay: 5,
             dueDay: Math.min(28, now.getDate() + 14 > 28 ? 23 : now.getDate() + 14),
             amount: 4680.5,
@@ -1982,9 +2069,9 @@
           },
           {
             id: 'card_demo_3',
-            bank: '农业银行',
+            bank: '工商银行',
             last4: '1528',
-            theme: 'green',
+            theme: 'red',
             statementDay: 2,
             dueDay: Math.max(1, (now.getDate() - 2) > 0 ? now.getDate() - 2 : 1),
             amount: 920.8,
@@ -2038,7 +2125,8 @@
           }
         ],
         customSoundsMeta: [],
-        mailLogs: []
+        mailLogs: [],
+        processedMailKeys: []
       };
     }
 
@@ -2131,10 +2219,14 @@
           birthdays: Array.isArray(parsed.birthdays) ? parsed.birthdays : def.birthdays,
           events: Array.isArray(parsed.events) ? parsed.events : def.events,
           customSoundsMeta: Array.isArray(parsed.customSoundsMeta) ? parsed.customSoundsMeta : [],
-          mailLogs: Array.isArray(parsed.mailLogs) ? parsed.mailLogs : []
+          mailLogs: Array.isArray(parsed.mailLogs) ? parsed.mailLogs : [],
+          processedMailKeys: Array.isArray(parsed.processedMailKeys) ? parsed.processedMailKeys : []
         };
         if (!Array.isArray(state.settings.advanceDays) || !state.settings.advanceDays.length) {
           state.settings.advanceDays = [3, 1, 0];
+        }
+        if (state.settings.mailSyncMode === 'imap_bridge' || !state.settings.mailSyncMode) {
+          state.settings.mailSyncMode = 'imap_direct';
         }
         state.settings.advanceDays = Array.from(new Set(state.settings.advanceDays.map(Number).filter(n => n >= 0 && n <= 30))).sort((a, b) => b - a);
       } catch (e) {
@@ -2166,29 +2258,47 @@
     }
 
     function copyTextSafe(text) {
-      return new Promise(resolve => {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.top = '-9999px';
-          ta.style.left = '-9999px';
-          document.body.appendChild(ta);
-          ta.select();
-          ta.setSelectionRange(0, text.length);
-          const ok = document.execCommand('copy');
-          ta.remove();
-          resolve(ok);
-        } catch (e) {
-          resolve(false);
-        }
-      });
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => copyTextLegacy(text));
+      }
+      return Promise.resolve(copyTextLegacy(text));
+    }
+
+    function copyTextLegacy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '0';
+        ta.style.width = '1px';
+        ta.style.height = '1px';
+        ta.style.opacity = '0';
+        ta.style.fontSize = '16px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return ok;
+      } catch (e) {
+        return false;
+      }
     }
 
     /* ================================================================
      * 3. 精准农历计算（兼容 iOS Safari 中文月份/日期解析 + 小月三十兜底）
      * ================================================================ */
+    let lunarDateFmt = null;
+    function getLunarFormatter() {
+      if (!lunarDateFmt) {
+        lunarDateFmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' });
+      }
+      return lunarDateFmt;
+    }
+
     function parseChineseMonthStr(str) {
       if (!str) return 1;
       const clean = String(str).replace('闰', '').trim();
@@ -2225,8 +2335,7 @@
       let day = 1;
       let isLeap = false;
       try {
-        const fmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' });
-        const parts = fmt.formatToParts(date);
+        const parts = getLunarFormatter().formatToParts(date);
         const mPart = parts.find(p => p.type === 'month');
         const dPart = parts.find(p => p.type === 'day');
         if (mPart && mPart.value) {
@@ -2274,7 +2383,7 @@
 
     function getLunarRawBasic(date) {
       try {
-        const parts = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).formatToParts(date);
+        const parts = getLunarFormatter().formatToParts(date);
         const mPart = parts.find(p => p.type === 'month');
         const dPart = parts.find(p => p.type === 'day');
         return {
@@ -2697,14 +2806,18 @@
     }
 
     async function loadCustomSounds() {
+      let dbReadOk = false;
+      const presentIds = new Set();
       try {
         const db = await openSoundDB();
         await new Promise(resolve => {
           const tx = db.transaction('sounds', 'readonly');
           const req = tx.objectStore('sounds').getAll();
           req.onsuccess = () => {
+            dbReadOk = true;
             (req.result || []).forEach(row => {
               if (row && row.id && row.blob) {
+                presentIds.add(row.id);
                 if (customAudioUrls[row.id]) URL.revokeObjectURL(customAudioUrls[row.id]);
                 customAudioUrls[row.id] = URL.createObjectURL(createTypedAudioBlob(row.blob, row.name || ''));
               }
@@ -2713,6 +2826,11 @@
           };
           req.onerror = () => resolve();
         });
+        if (dbReadOk && Array.isArray(state.customSoundsMeta) && state.customSoundsMeta.length) {
+          const before = state.customSoundsMeta.length;
+          state.customSoundsMeta = state.customSoundsMeta.filter(s => s && presentIds.has(s.id));
+          if (state.customSoundsMeta.length !== before) saveState(false);
+        }
       } catch (e) {} finally {
         customSoundsLoaded = true;
         onSoundLoadersProgress();
@@ -2725,10 +2843,13 @@
         if (!res.ok) return;
         const manifest = await res.json();
         if (!Array.isArray(manifest)) return;
+        const usedIds = new Set();
         bundledSounds = manifest.map((item, idx) => {
           const rawName = String(item.name || item.file || `内置铃声${idx + 1}`).replace(/\.[^.]+$/, '');
           const slug = rawName.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, '_') || `snd_${idx + 1}`;
-          const id = item.id || `bundle_${slug}`;
+          let id = item.id || `bundle_${slug}`;
+          if (usedIds.has(id)) id = `${id}_${idx + 1}`;
+          usedIds.add(id);
           bundledUrlMap[id] = item.url || `sounds/${encodeURIComponent(item.file)}`;
           return { id, name: rawName, file: item.file, wav: item.wav || '' };
         });
@@ -2889,9 +3010,11 @@
           const due = getNextDueDate(c);
           const dueYm = `${due.getFullYear()}-${pad(due.getMonth() + 1)}`;
           if (isCardPaid(c, dueYm)) return;
-          const [hh, mm] = String(c.remindTime || '09:00').split(':').map(Number);
+          const [rawH, rawM] = String(c.remindTime || '09:00').split(':').map(Number);
+          const hh = isNaN(rawH) ? 9 : rawH;
+          const mm = isNaN(rawM) ? 0 : rawM;
           getCardAdvanceDays(c).forEach(adv => {
-            const dt = new Date(due.getFullYear(), due.getMonth(), due.getDate() - adv, hh || 9, mm || 0, 0);
+            const dt = new Date(due.getFullYear(), due.getMonth(), due.getDate() - adv, hh, mm, 0);
             if (dt.getTime() > nowMs + 5000) {
               jobs.push({
                 at: dt.getTime(),
@@ -2905,9 +3028,11 @@
 
         state.birthdays.forEach(b => {
           const dtBase = getNextBirthdayDate(b);
-          const [hh, mm] = String(b.remindTime || '09:00').split(':').map(Number);
+          const [rawH, rawM] = String(b.remindTime || '09:00').split(':').map(Number);
+          const hh = isNaN(rawH) ? 9 : rawH;
+          const mm = isNaN(rawM) ? 0 : rawM;
           getBirthdayAdvanceDays(b).forEach(adv => {
-            const dt = new Date(dtBase.getFullYear(), dtBase.getMonth(), dtBase.getDate() - adv, hh || 9, mm || 0, 0);
+            const dt = new Date(dtBase.getFullYear(), dtBase.getMonth(), dtBase.getDate() - adv, hh, mm, 0);
             if (dt.getTime() > nowMs + 5000) {
               const dayWord = adv === 0 ? '就是今天' : adv === 1 ? '就在明天' : `还有 ${adv} 天`;
               jobs.push({
@@ -2922,7 +3047,9 @@
 
         state.events.forEach(ev => {
           if (!ev.enabled) return;
-          const [hh, mm] = String(ev.time || '09:00').split(':').map(Number);
+          const [rawH, rawM] = String(ev.time || '09:00').split(':').map(Number);
+          const hh = isNaN(rawH) ? 9 : rawH;
+          const mm = isNaN(rawM) ? 0 : rawM;
           const snd = getNativeSoundFile(ev.ringtone || state.settings.defaultRingtone);
           if (ev.repeat === 'monthly') {
             const nowDt = new Date();
@@ -2932,7 +3059,7 @@
               const ref = new Date(nowDt.getFullYear(), nowDt.getMonth() + mOff, 1);
               const maxD = daysInMonth(ref.getFullYear(), ref.getMonth() + 1);
               days.forEach(d => {
-                const dt = new Date(ref.getFullYear(), ref.getMonth(), Math.min(d, maxD), hh || 9, mm || 0, 0);
+                const dt = new Date(ref.getFullYear(), ref.getMonth(), Math.min(d, maxD), hh, mm, 0);
                 const k = formatDateKey(dt);
                 if (!seenKeys.has(k) && dt.getTime() > nowMs + 5000 && dt.getTime() <= nowMs + 36 * 86400000) {
                   seenKeys.add(k);
@@ -2949,7 +3076,7 @@
           }
           const occ = getEventOccurrenceInfo(ev);
           if (occ.expired) return;
-          const dt = new Date(occ.date.getFullYear(), occ.date.getMonth(), occ.date.getDate(), hh || 9, mm || 0, 0);
+          const dt = new Date(occ.date.getFullYear(), occ.date.getMonth(), occ.date.getDate(), hh, mm, 0);
           if (dt.getTime() <= nowMs + 5000) {
             if (ev.repeat === 'daily') dt.setDate(dt.getDate() + 1);
             else if (ev.repeat === 'weekly') dt.setDate(dt.getDate() + 7);
@@ -2991,7 +3118,7 @@
     }
 
     function checkForegroundAlarms() {
-      if (currentAlarmCtx) return;
+      if (currentAlarmCtx || isLocked) return;
       const now = new Date();
       const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
       const dayKey = todayKey();
@@ -3050,27 +3177,35 @@
         .replace(scriptTagRe, ' ')
         .replace(/<[^>]+>/g, ' ')
         .replace(/&nbsp;/gi, ' ')
+        .replace(/&yen;|&#165;/gi, '¥')
+        .replace(/&amp;/gi, '&')
+        .replace(/&quot;/gi, '"')
         .replace(/\s+/g, ' ');
-      const banks = ['招商银行', '建设银行', '工商银行', '农业银行', '中国银行', '交通银行', '中信银行', '光大银行', '民生银行', '平安银行', '浦发银行', '广发银行', '兴业银行', '华夏银行', '邮储银行', '花旗银行'];
+      const banks = ['招商银行', '工商银行', '建设银行', '中国银行', '交通银行', '农业银行', '民生银行', '广发银行', '江西银行', '中信银行', '光大银行', '平安银行', '浦发银行', '兴业银行', '华夏银行', '邮储银行', '花旗银行'];
       const bank = banks.find(b => clean.includes(b) || clean.includes(b.replace('银行', ''))) || '信用卡账单';
       const last4Match = clean.match(/(?:尾号|末四位|卡号)(?:为|是)?[^\d]{0,6}(\d{4})/);
-      // 扩展「本期应还总额/款项」等句式，避免前文「信用额度人民币…」抢先被误提取
-      const amtMatch = clean.match(/(?:本期应还(?:总额|金额|款项)?|应还(?:总额|金额|款项)|合计应还|账单金额|总应还)(?:为|是)?\s*(?:人民币|RMB|¥|￥)?\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i)
-        || clean.match(/(?:人民币|RMB|¥|￥)\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i);
-      const dueMatch = clean.match(/(?:最后还款日|还款日|到期日)[^\d]{0,10}(?:\d{4}[年\-/])?(?:\d{1,2}[月\-/])?(\d{1,2})[日号]?/)
-        || clean.match(/(?:\d{4}[年\-/])?(?:\d{1,2}[月\-/])(\d{1,2})[日号]?\s*(?:前还款|到期|还款)/);
+      // 扩展「本期账单应还总额/款额/款项」等银行邮件常见句式，避免前文「信用额度人民币…」抢先被误提取
+      const amtMatch = clean.match(/(?:本期)?(?:账单)?(?:人民币)?(?:应还款额|应还(?:总额|金额|款项)?|合计应还|账单金额|总应还)(?:为|是)?\s*(?:[\(（]?(?:人民币|RMB|CNY|¥|￥)[\)）]?)?\s*[:：]?\s*(?:人民币|RMB|CNY|¥|￥)?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i)
+        || clean.match(/(?:人民币|RMB|CNY|¥|￥)\s*[:：]?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i);
+      const dueMatch = clean.match(/(?:最后还款日|还款日|到期日)[^\d]{0,10}(?:\d{4}[年\-/.])?(?:\d{1,2}[月\-/.])?(\d{1,2})[日号]?/)
+        || clean.match(/(?:\d{4}[年\-/.])?(?:\d{1,2}[月\-/.])(\d{1,2})[日号]?\s*(?:前还款|到期|还款)/);
 
       const rawAmt = amtMatch ? (amtMatch[1] || '') : '';
-      const amount = rawAmt ? parseFloat(rawAmt.replace(/,/g, '')) : 0;
+      const amount = rawAmt ? Math.max(0, parseFloat(rawAmt.replace(/,/g, ''))) : 0;
       const dueDay = dueMatch ? Math.min(31, Math.max(1, parseInt(dueMatch[1], 10))) : 20;
       const last4 = last4Match ? last4Match[1] : '';
       return { bank, last4, amount, dueDay };
     }
 
-    function applyParsedBill(parsed, silent = false) {
+    function applyParsedBill(parsed, silent = false, dedupeKey = '') {
       if (!parsed || (!parsed.amount && !parsed.last4)) {
         if (!silent) showToast('未能识别到有效金额或尾号，请检查文本格式');
         return false;
+      }
+      // 联网批量同步时跳过已处理过的同封邮件，避免重复入库或冲掉用户「本月已还」状态
+      if (dedupeKey) {
+        state.processedMailKeys = Array.isArray(state.processedMailKeys) ? state.processedMailKeys : [];
+        if (state.processedMailKeys.includes(dedupeKey)) return false;
       }
       // 优先精确匹配银行 + 尾号，避免同银行不同卡被误覆盖
       let target = null;
@@ -3081,16 +3216,22 @@
         target = state.cards.find(c => c.bank === parsed.bank);
       }
       if (target) {
-        if (parsed.amount > 0) target.amount = parsed.amount;
+        if (parsed.amount > 0) {
+          target.amount = parsed.amount;
+          target.paidMonths = (target.paidMonths || []).filter(m => m !== currentYM());
+        }
         if (parsed.dueDay) target.dueDay = parsed.dueDay;
-        target.paidMonths = (target.paidMonths || []).filter(m => m !== currentYM());
       } else {
-        const themeMap = { '招商银行': 'red', '建设银行': 'blue', '农业银行': 'green', '工商银行': 'navy', '交通银行': 'teal', '平安银行': 'orange', '广发银行': 'purple' };
+        const themeMap = {
+          '工商银行': 'red', '江西银行': 'teal', '民生银行': 'green', '招商银行': 'purple',
+          '中国银行': 'gold', '交通银行': 'navy', '广发银行': 'orange', '建设银行': 'blue',
+          '农业银行': 'green', '平安银行': 'orange'
+        };
         state.cards.unshift({
           id: uid('card'),
           bank: parsed.bank,
           last4: parsed.last4 || String(Math.floor(1000 + Math.random() * 8999)),
-          theme: themeMap[parsed.bank] || 'blue',
+          theme: themeMap[parsed.bank] || getSuggestedThemeForBank(parsed.bank) || 'blue',
           statementDay: parsed.dueDay > 18 ? parsed.dueDay - 18 : Math.min(28, parsed.dueDay + 10),
           dueDay: parsed.dueDay || 20,
           amount: parsed.amount || 0,
@@ -3100,6 +3241,10 @@
           ringtone: state.settings.defaultRingtone || getPreferredBundledId('card'),
           paidMonths: []
         });
+      }
+      if (dedupeKey) {
+        state.processedMailKeys.unshift(dedupeKey);
+        if (state.processedMailKeys.length > 80) state.processedMailKeys = state.processedMailKeys.slice(0, 80);
       }
       state.mailLogs.unshift({
         id: uid('mail'),
@@ -3137,21 +3282,79 @@
       applyParsedBill(parseBillText(sample));
     }
 
+    function getImapDirectPlugin() {
+      if (!window.Capacitor) return null;
+      if (window.Capacitor.Plugins && window.Capacitor.Plugins.ImapDirect) {
+        return window.Capacitor.Plugins.ImapDirect;
+      }
+      if (typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform() && typeof window.Capacitor.registerPlugin === 'function') {
+        try { return window.Capacitor.registerPlugin('ImapDirect'); } catch (e) {}
+      }
+      return null;
+    }
+
+    function canAutoSyncMail() {
+      if (!state.settings.mailAutoSync || !navigator.onLine) return false;
+      const mode = state.settings.mailSyncMode || 'imap_direct';
+      if (mode === 'imap_direct') {
+        return !!(getImapDirectPlugin() && (state.settings.mailHost || '').trim() && (state.settings.mailAccount || '').trim() && (state.settings.mailAuthCode || '').trim());
+      }
+      return !!(state.settings.billApiUrl || '').trim();
+    }
+
     async function syncBillApi(silent = false) {
       if (isMailSyncing) return;
       saveMailApiSettings(true);
-      const url = (state.settings.billApiUrl || '').trim();
-      const mode = state.settings.mailSyncMode || 'imap_bridge';
+      const mode = state.settings.mailSyncMode || 'imap_direct';
       if (!navigator.onLine) {
         if (!silent) showToast('当前网络已断开，请检查 Wi-Fi 或蜂窝数据');
         return;
       }
-      if (!url) {
-        if (!silent) showToast(mode === 'imap_bridge' ? '请先填写邮箱云端桥接服务地址' : '请先填写账单同步 JSON 接口地址');
+
+      if (mode === 'imap_direct') {
+        const host = (state.settings.mailHost || '').trim();
+        const port = Number(state.settings.mailPort) || 993;
+        const email = (state.settings.mailAccount || '').trim();
+        const authCode = (state.settings.mailAuthCode || '').trim();
+        const keyword = (state.settings.mailKeyword || '账单').trim();
+        if (!host || !email || !authCode) {
+          if (!silent) showToast('请先填写 IMAP 服务器、邮箱账号与授权码');
+          return;
+        }
+        const plugin = getImapDirectPlugin();
+        if (!plugin || typeof plugin.fetchBillEmails !== 'function') {
+          if (!silent) showToast('当前为网页预览模式，打包安装到 iPhone 后即可本地直连 IMAP 邮箱');
+          return;
+        }
+        isMailSyncing = true;
+        if (!silent && currentTab === 'mail') render();
+        try {
+          const res = await plugin.fetchBillEmails({ host, port, email, authCode, keyword, limit: 25 });
+          const emails = Array.isArray(res && res.emails) ? res.emails : [];
+          let okCount = 0;
+          emails.forEach(item => {
+            const parsed = parseBillText(`${item.subject || ''} ${item.text || ''}`);
+            if (!parsed || parsed.amount <= 0) return;
+            const dKey = `imap|${item.date || ''}|${item.subject || ''}|${parsed.bank}|${parsed.last4}|${parsed.amount}`;
+            if (applyParsedBill(parsed, true, dKey)) okCount++;
+          });
+          state.settings.mailLastSync = `${todayKey()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+          saveState(true);
+          if (!silent) {
+            showToast(okCount ? `邮箱直连成功，已更新 ${okCount} 条账单` : `已扫描最近 ${res.scannedCount || 0} 封邮件，暂未发现新账单`);
+          }
+        } catch (e) {
+          if (!silent) showToast((e && e.message) ? e.message : 'IMAP 直连失败，请核对账号与授权码');
+        } finally {
+          isMailSyncing = false;
+          if (currentTab === 'mail') render();
+        }
         return;
       }
-      if (mode === 'imap_bridge' && (!(state.settings.mailAccount || '').trim() || !(state.settings.mailAuthCode || '').trim())) {
-        if (!silent) showToast('请先填写邮箱账号与 IMAP 授权码');
+
+      const url = (state.settings.billApiUrl || '').trim();
+      if (!url) {
+        if (!silent) showToast('请先填写账单同步 JSON 接口地址');
         return;
       }
       isMailSyncing = true;
@@ -3162,19 +3365,8 @@
       try {
         const headers = { Accept: 'application/json' };
         if (state.settings.billApiToken) headers.Authorization = `Bearer ${state.settings.billApiToken}`;
-        const fetchOpts = { method: mode === 'imap_bridge' ? 'POST' : 'GET', headers };
+        const fetchOpts = { method: 'GET', headers };
         if (ctrl) fetchOpts.signal = ctrl.signal;
-        if (mode === 'imap_bridge') {
-          headers['Content-Type'] = 'application/json';
-          fetchOpts.body = JSON.stringify({
-            provider: state.settings.mailProvider || 'qq',
-            host: state.settings.mailHost || 'imap.qq.com',
-            port: Number(state.settings.mailPort) || 993,
-            email: (state.settings.mailAccount || '').trim(),
-            authCode: (state.settings.mailAuthCode || '').trim(),
-            keyword: (state.settings.mailKeyword || '账单').trim()
-          });
-        }
         const res = await fetch(url, fetchOpts);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -3198,18 +3390,21 @@
               dueDay: Number(item.dueDay) || 20
             };
           }
-          if (applyParsedBill(parsed, true)) okCount++;
+          if (parsed && parsed.amount > 0) {
+            const dKey = `api|${currentYM()}|${parsed.bank}|${parsed.last4}|${parsed.amount}|${parsed.dueDay}`;
+            if (applyParsedBill(parsed, true, dKey)) okCount++;
+          }
         });
         state.settings.mailLastSync = `${todayKey()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
         saveState(true);
         if (!silent) {
-          showToast(okCount ? `联网同步成功，已更新 ${okCount} 条账单` : '已联网拉取邮箱，暂未发现新账单');
+          showToast(okCount ? `联网同步成功，已更新 ${okCount} 条账单` : '已拉取接口，暂未发现新账单');
         }
       } catch (e) {
         if (!silent) {
-          if (e && e.name === 'AbortError') showToast('联网超时（14 秒），请检查服务器地址是否可达');
-          else if (String(e && e.message || '').startsWith('HTTP ')) showToast(`服务器返回错误（${e.message}），请检查账号/令牌`);
-          else showToast('连接失败：请确认桥接服务已启动并允许跨域访问');
+          if (e && e.name === 'AbortError') showToast('联网超时（14 秒），请检查接口地址是否可达');
+          else if (String(e && e.message || '').startsWith('HTTP ')) showToast(`服务器返回错误（${e.message}），请检查接口或令牌`);
+          else showToast('连接失败：请检查接口地址与网络状态');
         }
       } finally {
         if (timer) clearTimeout(timer);
@@ -3220,9 +3415,32 @@
 
     async function testMailConnection() {
       saveMailApiSettings(true);
-      const url = (state.settings.billApiUrl || '').trim();
+      const mode = state.settings.mailSyncMode || 'imap_direct';
       if (!navigator.onLine) { showToast('当前处于离线状态'); return; }
-      if (!url) { showToast('请先填写联网接口/桥接地址'); return; }
+
+      if (mode === 'imap_direct') {
+        const host = (state.settings.mailHost || '').trim();
+        const port = Number(state.settings.mailPort) || 993;
+        const email = (state.settings.mailAccount || '').trim();
+        const authCode = (state.settings.mailAuthCode || '').trim();
+        if (!host || !email || !authCode) { showToast('请先填写 IMAP 服务器、邮箱账号与授权码'); return; }
+        const plugin = getImapDirectPlugin();
+        if (!plugin || typeof plugin.testConnection !== 'function') {
+          showToast('当前为网页预览模式，安装新版 IPA 到 iPhone 后即可直接测试 IMAP 连接');
+          return;
+        }
+        showToast('正在通过 TLS 993 直连邮箱...');
+        try {
+          const res = await plugin.testConnection({ host, port, email, authCode });
+          showToast((res && res.message) ? res.message : 'IMAP 邮箱直连成功');
+        } catch (e) {
+          showToast((e && e.message) ? e.message : '直连失败，请检查邮箱授权码与网络');
+        }
+        return;
+      }
+
+      const url = (state.settings.billApiUrl || '').trim();
+      if (!url) { showToast('请先填写 JSON 接口地址'); return; }
       showToast('正在测试服务器连通性...');
       const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
@@ -3234,7 +3452,7 @@
         const res = await fetch(url, opts);
         showToast(res.ok ? `服务器连通正常（HTTP ${res.status}）` : `已连通服务器（返回 HTTP ${res.status}）`);
       } catch (e) {
-        showToast(e && e.name === 'AbortError' ? '连接超时，请核对地址与端口' : '无法连通目标地址，请检查网络或跨域配置');
+        showToast(e && e.name === 'AbortError' ? '连接超时，请核对地址与端口' : '无法连通目标地址，请检查网络配置');
       } finally {
         if (timer) clearTimeout(timer);
       }
@@ -3253,7 +3471,7 @@
       if (accEl) state.settings.mailAccount = (accEl.value || '').trim();
       if (authEl) state.settings.mailAuthCode = (authEl.value || '').trim();
       if (hostEl) state.settings.mailHost = (hostEl.value || '').trim();
-      if (portEl) state.settings.mailPort = Math.max(1, Number(portEl.value) || 993);
+      if (portEl) state.settings.mailPort = Math.min(65535, Math.max(1, Number(portEl.value) || 993));
       if (kwEl) state.settings.mailKeyword = (kwEl.value || '账单').trim();
       saveState(false);
       if (!silent) showToast('已保存邮箱联网配置');
@@ -3293,67 +3511,6 @@
       }
     }
 
-    const MAIL_BRIDGE_PYTHON_CODE = `# 保存为 mail_bridge.py，运行：python3 mail_bridge.py（零第三方依赖）
-import json, imaplib, email
-from email.header import decode_header
-from http.server import HTTPServer, BaseHTTPRequestHandler
-
-def dec(s):
-    if not s: return ""
-    return "".join(p.decode(c or "utf-8", "ignore") if isinstance(p, bytes) else p for p, c in decode_header(s))
-
-class Handler(BaseHTTPRequestHandler):
-    def _cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-    def do_OPTIONS(self):
-        self.send_response(204); self._cors(); self.end_headers()
-    def do_GET(self):
-        self.send_response(200); self._cors(); self.send_header("Content-Type", "application/json"); self.end_headers()
-        self.wfile.write(b'{"status":"ok","bills":[]}')
-    def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        emails = []
-        try:
-            M = imaplib.IMAP4_SSL(body["host"], int(body.get("port", 993)))
-            M.login(body["email"], body["authCode"])
-            M.select("INBOX")
-            _, ids = M.search(None, "ALL")
-            kw = body.get("keyword", "账单")
-            for num in (ids[0].split() or [])[-25:]:
-                _, msg_data = M.fetch(num, "(RFC822)")
-                msg = email.message_from_bytes(msg_data[0][1])
-                subj = dec(msg.get("Subject", ""))
-                text = ""
-                for part in (msg.walk() if msg.is_multipart() else [msg]):
-                    if part.get_content_type() in ("text/plain", "text/html"):
-                        payload = part.get_payload(decode=True)
-                        if payload: text += payload.decode(part.get_content_charset() or "utf-8", "ignore")
-                if kw in subj or kw in text or "还款" in text:
-                    emails.append({"subject": subj, "text": text[:3000]})
-            M.logout()
-            self.send_response(200); self._cors(); self.send_header("Content-Type", "application/json"); self.end_headers()
-            self.wfile.write(json.dumps({"emails": emails}, ensure_ascii=False).encode("utf-8"))
-        except Exception as e:
-            self.send_response(400); self._cors(); self.send_header("Content-Type", "application/json"); self.end_headers()
-            self.wfile.write(json.dumps({"error": str(e)}).encode("utf-8"))
-
-print("Mail bridge running on http://0.0.0.0:8787/api/bills")
-HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
-
-    function openMailBridgeGuideModal() {
-      openModal('邮箱联网桥接部署指南（零依赖）', `
-        <p style="font-size:13px;color:var(--text-sub);line-height:1.55;margin:0 0 10px">
-          由于 iOS 系统安全沙盒限制，App 内网页内核无法直接建立 IMAP 993 端口底层连接。只需在你的电脑、NAS 或云服务器上运行下面这段 <strong>40 行 Python 零依赖脚本</strong>，把局域网或公网地址填回「桥接服务地址」，即可在手机上真正一键联网拉取 QQ / 163 / Gmail 账单邮件。
-        </p>
-        <div class="code-box">${escapeHtml(MAIL_BRIDGE_PYTHON_CODE)}</div>
-        <div style="display:flex;gap:10px;margin-top:12px">
-          <button type="button" class="btn btn-primary" style="flex:1" onclick="copyTextSafe(MAIL_BRIDGE_PYTHON_CODE).then(ok => showToast(ok ? '已复制 mail_bridge.py 脚本' : '请长按上方代码块复制'))">${iosIcon('copy', 16)}<span>一键复制桥接脚本</span></button>
-        </div>
-      `);
-    }
-
     function openSystemMailApp() {
       try { window.location.href = 'message://'; } catch (e) {}
       showToast('正在尝试打开系统邮件 App');
@@ -3364,6 +3521,8 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
      * ================================================================ */
     function switchTab(tab) {
       if (tab === currentTab) return;
+      if (currentTab === 'mail') saveMailApiSettings(true);
+      if (!currentAlarmCtx) stopAlarmAudio();
       currentTab = tab;
       render();
       const ms = document.getElementById('mainScroll');
@@ -3454,21 +3613,34 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
     function renderOverviewPage() {
       const ym = currentYM();
       const totalBill = state.cards.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+      const totalLimit = state.cards.reduce((s, c) => s + (Number(c.limit) || 0), 0);
       const unpaidCards = state.cards.filter(c => !isCardPaid(c, ym));
       const unpaidSum = unpaidCards.reduce((s, c) => s + (Number(c.amount) || 0), 0);
       const paidSum = totalBill - unpaidSum;
-      const progress = totalBill > 0 ? Math.min(100, Math.round((paidSum / totalBill) * 100)) : 100;
+      const progress = state.cards.length === 0 ? 0 : (totalBill > 0 ? Math.min(100, Math.round((paidSum / totalBill) * 100)) : 100);
 
-      let nextCardText = '本月已全部结清';
+      // 动态排序：未还优先 → 距离下次还款日最近靠前 → 同日按金额从高到低
+      const sortedCards = [...state.cards].sort((a, b) => {
+        const paidA = isCardPaid(a, ym) ? 1 : 0;
+        const paidB = isCardPaid(b, ym) ? 1 : 0;
+        if (paidA !== paidB) return paidA - paidB;
+        const diffA = diffDaysFromToday(getNextDueDate(a));
+        const diffB = diffDaysFromToday(getNextDueDate(b));
+        if (diffA !== diffB) return diffA - diffB;
+        return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+      });
+
+      let nextCardText = state.cards.length === 0 ? '暂未添加卡片' : '本月已全部结清';
       if (unpaidCards.length) {
-        const sorted = [...unpaidCards].sort((a, b) => diffDaysFromToday(getNextDueDate(a)) - diffDaysFromToday(getNextDueDate(b)));
-        const nc = sorted[0];
-        const d = diffDaysFromToday(getNextDueDate(nc));
-        nextCardText = `${nc.bank} · ${d === 0 ? '今天到期' : `${d}天后`}`;
+        const nc = sortedCards.find(c => !isCardPaid(c, ym));
+        if (nc) {
+          const d = diffDaysFromToday(getNextDueDate(nc));
+          nextCardText = `${nc.bank} · ${d === 0 ? '今天到期' : `${d}天后`}`;
+        }
       }
 
-      const cardsHtml = state.cards.length
-        ? state.cards.map(c => {
+      const cardsHtml = sortedCards.length
+        ? sortedCards.map(c => {
           const paid = isCardPaid(c, ym);
           const dueDate = getNextDueDate(c);
           const diff = diffDaysFromToday(dueDate);
@@ -3479,20 +3651,24 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           else if (diff <= 3) { pillClass = 'cc-status-urgent'; pillText = `${diff}天后到期`; }
 
           return `
-            <div class="cc-card cc-theme-${escapeHtml(c.theme || 'blue')} ${paid ? 'is-paid' : ''}" onclick="openCardModal('${c.id}')">
+            <div class="cc-card cc-theme-${escapeHtml(c.theme || getSuggestedThemeForBank(c.bank) || 'blue')} ${paid ? 'is-paid' : ''}" onclick="openCardModal('${c.id}')">
               <div class="cc-top">
                 <div class="cc-bank-wrap">
                   <div class="cc-chip"></div>
                   <div style="min-width:0">
-                    <div class="cc-bank-name">${escapeHtml(c.bank)} <span style="opacity:0.78;font-weight:600;font-size:13px">•••• ${escapeHtml(c.last4)}</span></div>
+                    <div class="cc-bank-name">
+                      <span>${escapeHtml(c.bank)}</span>
+                      <span style="opacity:0.78;font-weight:600;font-size:12.5px">•••• ${escapeHtml(c.last4)}</span>
+                      <span class="inline-ico" style="opacity:0.55">${iosIcon('nfc', 13)}</span>
+                    </div>
                     <div class="cc-bank-meta">账单 ${c.statementDay}号 · 还款 ${c.dueDay}号 · ${escapeHtml(formatAdvanceDaysShort(getCardAdvanceDays(c)))}</div>
                   </div>
                 </div>
                 <span class="cc-status-pill ${pillClass}">${pillText}</span>
               </div>
               <div class="cc-bottom">
-                <div>
-                  <div class="cc-amount-lbl">${paid ? '已结清金额' : '本期应还'}</div>
+                <div style="min-width:0;flex:1">
+                  <div class="cc-amount-lbl">${paid ? '已结清' : '本期应还'} · 额度 ¥${formatMoney(c.limit || 0)}</div>
                   <div class="cc-amount num">¥${formatMoney(c.amount)}</div>
                 </div>
                 <div class="cc-actions-right">
@@ -3516,8 +3692,8 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           <div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>
           <div class="hero-sub-grid">
             <div class="hero-sub-tile">
-              <div class="lbl">待还卡片 / 总账单</div>
-              <div class="val num">${unpaidCards.length} 张 · ¥${formatMoney(totalBill)}</div>
+              <div class="lbl">总授信额度</div>
+              <div class="val num">¥${formatMoney(totalLimit)}</div>
             </div>
             <div class="hero-sub-tile">
               <div class="lbl">最近一笔还款</div>
@@ -3528,11 +3704,8 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
 
         <div class="mail-entry" onclick="switchTab('mail')">
           <div class="ios-row-left">
-            <span class="sf-badge bg-blue lg">${iosIcon('mail', 20)}</span>
-            <div style="min-width:0">
-              <div style="font-size:15px;font-weight:700">邮箱账单中心</div>
-              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">粘贴短信/邮件智能识别 · 支持 API 同步</div>
-            </div>
+            <span class="sf-badge bg-blue">${iosIcon('mail', 18)}</span>
+            <div style="font-size:15.5px;font-weight:700;color:var(--text)">邮箱账单中心</div>
           </div>
           <span style="color:#C7C7CC">${iosIcon('chevRight', 18)}</span>
         </div>
@@ -3946,9 +4119,10 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
 
     function renderMailPage() {
       const online = navigator.onLine !== false;
-      const mode = state.settings.mailSyncMode || 'imap_bridge';
+      const mode = state.settings.mailSyncMode || 'imap_direct';
       const provId = state.settings.mailProvider || 'qq';
       const prov = MAIL_PROVIDERS.find(p => p.id === provId) || MAIL_PROVIDERS[0];
+      const hasNativeImap = !!getImapDirectPlugin();
 
       const logsHtml = state.mailLogs.length
         ? state.mailLogs.slice(0, 8).map(m => `
@@ -3969,7 +4143,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           <div style="display:flex;align-items:center;gap:8px;min-width:0">
             <span class="net-dot ${online ? 'online' : 'offline'}"></span>
             <div style="min-width:0">
-              <div style="font-weight:700;color:var(--text)">${online ? '网络已连接' : '当前离线'}</div>
+              <div style="font-weight:700;color:var(--text)">${online ? '网络已连接' : '当前离线'}${hasNativeImap ? ' · iOS 原生直连就绪' : ''}</div>
               <div style="font-size:11px;color:var(--text-muted)">${state.settings.mailLastSync ? `上次同步：${escapeHtml(state.settings.mailLastSync)}` : '尚未执行联网同步'}</div>
             </div>
           </div>
@@ -3980,16 +4154,18 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         </div>
 
         <div class="section-hd">
-          <span>邮箱联网接入</span>
-          <button type="button" class="link-btn" onclick="openMailBridgeGuideModal()">部署桥接脚本</button>
+          <span>邮箱联网接入（无需桥接服务器）</span>
         </div>
         <div class="card">
           <div class="segmented">
-            <button type="button" class="seg-btn ${mode === 'imap_bridge' ? 'active' : ''}" onclick="switchMailSyncMode('imap_bridge')">邮箱授权联网</button>
+            <button type="button" class="seg-btn ${mode === 'imap_direct' ? 'active' : ''}" onclick="switchMailSyncMode('imap_direct')">App 本地直连 IMAP</button>
             <button type="button" class="seg-btn ${mode === 'json_api' ? 'active' : ''}" onclick="switchMailSyncMode('json_api')">JSON 接口同步</button>
           </div>
 
-          ${mode === 'imap_bridge' ? `
+          ${mode === 'imap_direct' ? `
+            <div style="font-size:12px;color:var(--primary);background:rgba(0,122,255,0.08);border-radius:11px;padding:8px 10px;margin-bottom:10px;line-height:1.45">
+              通过 iOS 原生 TLS 993 通道直接连接邮箱（只读扫描、不改未读红点），账号与授权码仅加密保存在你的 iPhone 本地，不经过任何第三方中转。
+            </div>
             <div class="field">
               <label>选择邮箱服务商</label>
               <select class="select" onchange="onMailProviderChange(this.value)">
@@ -3998,30 +4174,25 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
               <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.4">${escapeHtml(prov.tip)}</div>
             </div>
             <div class="grid-2">
-              <div class="field"><label>IMAP 服务器</label><input class="input" id="mailHost" value="${escapeHtml(state.settings.mailHost || prov.host || '')}" placeholder="imap.qq.com" /></div>
-              <div class="field"><label>SSL 端口</label><input class="input" id="mailPort" type="number" inputmode="numeric" value="${state.settings.mailPort || 993}" placeholder="993" /></div>
+              <div class="field"><label>IMAP 服务器</label><input class="input" id="mailHost" autocapitalize="none" autocorrect="off" spellcheck="false" onblur="saveMailApiSettings(true)" value="${escapeHtml(state.settings.mailHost || prov.host || '')}" placeholder="imap.qq.com" /></div>
+              <div class="field"><label>SSL 端口</label><input class="input" id="mailPort" type="number" inputmode="numeric" onblur="saveMailApiSettings(true)" value="${state.settings.mailPort || 993}" placeholder="993" /></div>
             </div>
-            <div class="field"><label>邮箱账号</label><input class="input" id="mailAccount" type="email" value="${escapeHtml(state.settings.mailAccount || '')}" placeholder="yourname@qq.com" /></div>
+            <div class="field"><label>邮箱账号</label><input class="input" id="mailAccount" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" onblur="saveMailApiSettings(true)" value="${escapeHtml(state.settings.mailAccount || '')}" placeholder="yourname@qq.com" /></div>
             <div class="grid-2">
-              <div class="field"><label>IMAP 授权码</label><input class="input" id="mailAuthCode" type="password" value="${escapeHtml(state.settings.mailAuthCode || '')}" placeholder="16位邮箱授权码" /></div>
-              <div class="field"><label>筛选关键词</label><input class="input" id="mailKeyword" value="${escapeHtml(state.settings.mailKeyword || '账单')}" placeholder="账单" /></div>
+              <div class="field"><label>IMAP 授权码</label><input class="input" id="mailAuthCode" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" onblur="saveMailApiSettings(true)" value="${escapeHtml(state.settings.mailAuthCode || '')}" placeholder="16位邮箱授权码" /></div>
+              <div class="field"><label>筛选关键词</label><input class="input" id="mailKeyword" onblur="saveMailApiSettings(true)" value="${escapeHtml(state.settings.mailKeyword || '账单')}" placeholder="账单" /></div>
             </div>
-            <div class="field">
-              <label>邮件桥接服务地址（支持云端 HTTPS 或局域网 HTTP）</label>
-              <input class="input" id="billApiUrl" value="${escapeHtml(state.settings.billApiUrl || '')}" placeholder="http://192.168.1.8:8787/api/bills" />
-            </div>
-            <div class="field"><label>桥接访问令牌（可选）</label><input class="input" id="billApiToken" type="password" value="${escapeHtml(state.settings.billApiToken || '')}" placeholder="如未设置可留空" /></div>
           ` : `
-            <div class="field"><label>JSON 账单接口地址 (GET 返回账单数组)</label><input class="input" id="billApiUrl" value="${escapeHtml(state.settings.billApiUrl || '')}" placeholder="https://example.com/api/bills" /></div>
-            <div class="field"><label>访问令牌 Token（可选）</label><input class="input" id="billApiToken" type="password" value="${escapeHtml(state.settings.billApiToken || '')}" placeholder="Bearer Token" /></div>
+            <div class="field"><label>JSON 账单接口地址 (GET 返回账单数组)</label><input class="input" id="billApiUrl" type="url" autocapitalize="none" autocorrect="off" spellcheck="false" onblur="saveMailApiSettings(true)" value="${escapeHtml(state.settings.billApiUrl || '')}" placeholder="https://example.com/api/bills" /></div>
+            <div class="field"><label>访问令牌 Token（可选）</label><input class="input" id="billApiToken" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" onblur="saveMailApiSettings(true)" value="${escapeHtml(state.settings.billApiToken || '')}" placeholder="Bearer Token" /></div>
           `}
 
           <div class="grid-2" style="margin-bottom:8px">
             <button type="button" class="btn btn-soft" onclick="saveMailApiSettings()">保存配置</button>
-            <button type="button" class="btn btn-soft" onclick="testMailConnection()">测试连通</button>
+            <button type="button" class="btn btn-soft" onclick="testMailConnection()">${mode === 'imap_direct' ? '测试直连' : '测试连通'}</button>
           </div>
           <button type="button" class="btn btn-primary" style="width:100%" onclick="syncBillApi()" ${isMailSyncing ? 'disabled' : ''}>
-            ${iosIcon('refresh', 16)}<span>${isMailSyncing ? '正在联网拉取账单...' : '立即联网拉取最新账单'}</span>
+            ${iosIcon('refresh', 16)}<span>${isMailSyncing ? '正在直连邮箱拉取账单...' : (mode === 'imap_direct' ? '立即直连邮箱拉取最新账单' : '立即拉取接口账单')}</span>
           </button>
         </div>
 
@@ -4287,7 +4458,9 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
       const d = Math.min(d0 || 1, maxD);
 
       let yOpts = '';
-      for (let i = curY - 3; i <= curY + 5; i++) yOpts += `<option value="${i}" ${i === y ? 'selected' : ''}>${i}年</option>`;
+      const minY = Math.min(curY - 3, y);
+      const maxY = Math.max(curY + 5, y);
+      for (let i = minY; i <= maxY; i++) yOpts += `<option value="${i}" ${i === y ? 'selected' : ''}>${i}年</option>`;
       let mOpts = '';
       for (let i = 1; i <= 12; i++) mOpts += `<option value="${i}" ${i === m ? 'selected' : ''}>${i}月</option>`;
       let dOpts = '';
@@ -4321,18 +4494,23 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
 
     /* 快捷年月跳转弹窗 */
     function openMonthPicker(target) {
-      const curY = new Date().getFullYear();
-      const [sy, sm] = target === 'ledger' ? ledgerMonth.split('-').map(Number) : [calYear, calMonth];
+      const curY = target === 'ledger' ? Number(ledgerMonth.split('-')[0]) : calYear;
+      const curM = target === 'ledger' ? Number(ledgerMonth.split('-')[1]) : calMonth;
+      const nowY = new Date().getFullYear();
       let yOpts = '';
-      for (let i = curY - 4; i <= curY + 5; i++) yOpts += `<option value="${i}" ${i === sy ? 'selected' : ''}>${i}年</option>`;
+      for (let i = nowY - 3; i <= nowY + 5; i++) {
+        yOpts += `<option value="${i}" ${i === curY ? 'selected' : ''}>${i}年</option>`;
+      }
       let mOpts = '';
-      for (let i = 1; i <= 12; i++) mOpts += `<option value="${i}" ${i === sm ? 'selected' : ''}>${i}月</option>`;
-      openModal('跳转年月', `
-        <div class="grid-2" style="margin-bottom:14px">
+      for (let i = 1; i <= 12; i++) {
+        mOpts += `<option value="${i}" ${i === curM ? 'selected' : ''}>${i}月</option>`;
+      }
+      openModal('选择年月', `
+        <div class="grid-2">
           <div class="field"><label>年份</label><select class="select" id="mp_y">${yOpts}</select></div>
           <div class="field"><label>月份</label><select class="select" id="mp_m">${mOpts}</select></div>
         </div>
-        <button type="button" class="btn btn-primary" style="width:100%" onclick="applyMonthPicker('${target}')">确认跳转</button>
+        <button type="button" class="btn btn-primary" style="width:100%;margin-top:6px" onclick="applyMonthPicker('${target}')">确定跳转</button>
       `);
     }
 
@@ -4344,13 +4522,43 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
       } else {
         calYear = y;
         calMonth = m;
+        calSelectedDate = `${y}-${pad(m)}-01`;
       }
       closeModal();
       render();
     }
 
-    /* 信用卡新增/编辑（支持单卡独立设置提前提醒天数） */
+    /* 信用卡新增/编辑（支持单卡独立设置提前提醒天数 + 8 家银行快捷配色） */
     let modalCardAdvDays = [3, 1, 0];
+    let modalCardTheme = 'red';
+
+    function renderCardThemeSwatches() {
+      const wrap = document.getElementById('cardThemeSwatches');
+      if (!wrap) return;
+      wrap.innerHTML = CARD_THEMES.map(t => `
+        <button type="button" class="theme-swatch cc-theme-${t.id} ${modalCardTheme === t.id ? 'active' : ''}" onclick="selectCardThemeSwatch('${t.id}')">${escapeHtml(t.short)}</button>
+      `).join('');
+    }
+
+    function selectCardThemeSwatch(themeId) {
+      modalCardTheme = themeId;
+      renderCardThemeSwatches();
+    }
+
+    function pickBankPreset(bankName, themeId) {
+      const bankEl = document.getElementById('f_bank');
+      if (bankEl) bankEl.value = bankName;
+      modalCardTheme = themeId;
+      renderCardThemeSwatches();
+    }
+
+    function onBankInputAutoTheme(val) {
+      const matched = getSuggestedThemeForBank(val);
+      if (matched) {
+        modalCardTheme = matched;
+        renderCardThemeSwatches();
+      }
+    }
 
     function renderAdvDayChips(kind) {
       const wrap = document.getElementById(kind === 'card' ? 'cardAdvChips' : 'bdayAdvChips');
@@ -4395,9 +4603,17 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
     function openCardModal(id = '') {
       const c = id ? state.cards.find(x => x.id === id) : null;
       modalCardAdvDays = [...getCardAdvanceDays(c)];
+      const rawTheme = (c && c.theme) || (c && getSuggestedThemeForBank(c.bank)) || 'red';
+      modalCardTheme = CARD_THEMES.some(t => t.id === rawTheme) ? rawTheme : (getSuggestedThemeForBank(c && c.bank) || 'blue');
       openModal(c ? '编辑信用卡' : '添加信用卡', `
+        <div class="field">
+          <label>常用银行快捷填充（自动匹配高区分度卡面）</label>
+          <div class="row-wrap">
+            ${BANK_PRESETS.map(b => `<button type="button" class="chip" style="padding:4px 9px;font-size:12px" onclick="pickBankPreset('${b.name}','${b.theme}')">${b.name}</button>`).join('')}
+          </div>
+        </div>
         <div class="grid-2">
-          <div class="field"><label>银行名称</label><input class="input" id="f_bank" value="${escapeHtml(c ? c.bank : '')}" placeholder="如：招商银行" /></div>
+          <div class="field"><label>银行名称</label><input class="input" id="f_bank" value="${escapeHtml(c ? c.bank : '')}" oninput="onBankInputAutoTheme(this.value)" placeholder="如：工商银行" /></div>
           <div class="field"><label>卡号尾号 (4位)</label><input class="input" id="f_last4" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${escapeHtml(c ? c.last4 : '')}" placeholder="6821" /></div>
         </div>
         <div class="grid-2">
@@ -4405,8 +4621,12 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           <div class="field"><label>还款日 (每月几号)</label><input class="input" id="f_due" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="31" value="${c ? c.dueDay : 20}" /></div>
         </div>
         <div class="grid-2">
-          <div class="field"><label>本期应还 (元)</label><input class="input" id="f_amt" type="number" inputmode="decimal" step="0.01" value="${c ? c.amount : ''}" placeholder="0.00" /></div>
-          <div class="field"><label>信用额度 (元)</label><input class="input" id="f_limit" type="number" inputmode="numeric" pattern="[0-9]*" value="${c ? c.limit : 30000}" placeholder="30000" /></div>
+          <div class="field"><label>本期应还 (元)</label><input class="input" id="f_amt" type="number" inputmode="decimal" step="0.01" value="${c && c.amount != null ? c.amount : ''}" placeholder="0.00" /></div>
+          <div class="field"><label>信用额度 (元)</label><input class="input" id="f_limit" type="number" inputmode="numeric" pattern="[0-9]*" value="${c && c.limit != null ? c.limit : 30000}" placeholder="30000" /></div>
+        </div>
+        <div class="field">
+          <label>卡片配色（高区分度 8 色）</label>
+          <div class="theme-swatch-grid" id="cardThemeSwatches"></div>
         </div>
         <div class="field">
           <label>提前还款提醒日期（可多选）</label>
@@ -4417,14 +4637,13 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           </div>
         </div>
         <div class="grid-2">
-          <div class="field"><label>卡片配色</label><select class="select" id="f_theme">${CARD_THEMES.map(t => `<option value="${t.id}" ${(c ? c.theme : 'red') === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
           <div class="field"><label>提醒时间</label><input class="input" id="f_time" type="time" value="${escapeHtml(c ? c.remindTime : '09:00')}" /></div>
-        </div>
-        <div class="field">
-          <label>提醒铃声</label>
-          <div style="display:flex;gap:8px">
-            <select class="select" style="flex:1" id="f_ring">${buildRingtoneOptions(c ? c.ringtone : (state.settings.defaultRingtone || getPreferredBundledId('card')))}</select>
-            <button type="button" class="btn btn-soft btn-sm" onclick="previewSound(document.getElementById('f_ring').value)">试听</button>
+          <div class="field">
+            <label>提醒铃声</label>
+            <div style="display:flex;gap:6px">
+              <select class="select" style="flex:1" id="f_ring">${buildRingtoneOptions(c ? c.ringtone : (state.settings.defaultRingtone || getPreferredBundledId('card')))}</select>
+              <button type="button" class="btn btn-soft btn-sm" style="padding:6px 10px" onclick="previewSound(document.getElementById('f_ring').value)">试听</button>
+            </div>
           </div>
         </div>
         <div style="display:flex;gap:10px;margin-top:8px">
@@ -4432,23 +4651,28 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
           <button type="button" class="btn btn-primary" style="flex:1" onclick="saveCard('${c ? c.id : ''}')">保存卡片</button>
         </div>
       `);
+      renderCardThemeSwatches();
       renderAdvDayChips('card');
     }
 
     function saveCard(id) {
       const bank = (document.getElementById('f_bank').value || '').trim();
       if (!bank) { showToast('请输入银行名称'); return; }
+      const rawAmt = document.getElementById('f_amt').value;
+      const amtVal = rawAmt === '' ? 0 : Number(rawAmt);
+      const rawLimit = document.getElementById('f_limit').value;
+      const limitVal = rawLimit === '' ? 0 : Number(rawLimit);
       const payload = {
         bank,
         last4: (document.getElementById('f_last4').value || '').replace(/\D/g, '').slice(0, 4) || '0000',
         statementDay: Math.min(31, Math.max(1, Number(document.getElementById('f_stmt').value) || 5)),
         dueDay: Math.min(31, Math.max(1, Number(document.getElementById('f_due').value) || 20)),
-        amount: Math.max(0, Number(document.getElementById('f_amt').value) || 0),
-        limit: Math.max(0, Number(document.getElementById('f_limit').value) || 30000),
-        theme: document.getElementById('f_theme').value || 'blue',
+        amount: isNaN(amtVal) ? 0 : Math.max(0, amtVal),
+        limit: isNaN(limitVal) ? 0 : Math.max(0, limitVal),
+        theme: modalCardTheme || getSuggestedThemeForBank(bank) || 'blue',
         remindTime: document.getElementById('f_time').value || '09:00',
         advanceDays: normalizeAdvDays(modalCardAdvDays, [3, 1, 0]),
-        ringtone: sanitizeRingtoneId(document.getElementById('f_ring').value)
+        ringtone: sanitizeRingtoneId(document.getElementById('f_ring').value, 'card')
       };
       if (id) {
         const idx = state.cards.findIndex(x => x.id === id);
@@ -4612,17 +4836,21 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
     function refreshBdayDateSelects(mVal, dVal) {
       const wrap = document.getElementById('bDateWrap');
       if (!wrap) return;
+      const curM = Math.min(12, Math.max(1, Number(mVal) || 1));
       let mOpts = '';
       let dOpts = '';
       for (let i = 1; i <= 12; i++) {
-        mOpts += `<option value="${i}" ${i === Number(mVal) ? 'selected' : ''}>${modalBdayCal === 'lunar' ? chineseMonthNames[i] : `${i}月`}</option>`;
+        mOpts += `<option value="${i}" ${i === curM ? 'selected' : ''}>${modalBdayCal === 'lunar' ? chineseMonthNames[i] : `${i}月`}</option>`;
       }
-      const maxD = modalBdayCal === 'lunar' ? 30 : 31;
+      const maxD = modalBdayCal === 'lunar'
+        ? 30
+        : (curM === 2 ? 29 : ([4, 6, 9, 11].includes(curM) ? 30 : 31));
+      const curD = Math.min(Math.max(1, Number(dVal) || 1), maxD);
       for (let i = 1; i <= maxD; i++) {
-        dOpts += `<option value="${i}" ${i === Math.min(Number(dVal), maxD) ? 'selected' : ''}>${modalBdayCal === 'lunar' ? chineseDayNames[i] : `${i}日`}</option>`;
+        dOpts += `<option value="${i}" ${i === curD ? 'selected' : ''}>${modalBdayCal === 'lunar' ? chineseDayNames[i] : `${i}日`}</option>`;
       }
       wrap.innerHTML = `
-        <div class="field"><label>月份</label><select class="select" id="b_m">${mOpts}</select></div>
+        <div class="field"><label>月份</label><select class="select" id="b_m" onchange="refreshBdayDateSelects(this.value, (document.getElementById('b_d')||{}).value)">${mOpts}</select></div>
         <div class="field"><label>日期</label><select class="select" id="b_d">${dOpts}</select></div>`;
     }
 
@@ -4636,7 +4864,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         day: Number(document.getElementById('b_d').value) || 1,
         remindTime: document.getElementById('b_time').value || '09:00',
         advanceDays: normalizeAdvDays(modalBdayAdvDays, [1, 0]),
-        ringtone: sanitizeRingtoneId(document.getElementById('b_ring').value),
+        ringtone: sanitizeRingtoneId(document.getElementById('b_ring').value, 'birthday'),
         note: (document.getElementById('b_note').value || '').trim()
       };
       if (id) {
@@ -4761,7 +4989,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         time: document.getElementById('e_time').value || '09:00',
         repeat,
         monthDays: repeat === 'monthly' ? [...modalEventMonthDays] : undefined,
-        ringtone: sanitizeRingtoneId(document.getElementById('e_ring').value),
+        ringtone: sanitizeRingtoneId(document.getElementById('e_ring').value, 'event'),
         note: (document.getElementById('e_note').value || '').trim(),
         enabled: true
       };
@@ -4799,7 +5027,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
     /* 修改安全密码与数据备份/恢复/重置 */
     function openPinModal() {
       openModal('修改 4 位安全密码', `
-        <div class="field"><label>当前密码</label><input class="input" id="p_old" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="输入当前 4 位密码" /></div>
+        <div class="field"><label>当前密码</label><input class="input" id="p_old" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="输入当前 4 位密码（初始 0000）" /></div>
         <div class="field"><label>新密码（4 位数字）</label><input class="input" id="p_new" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="输入新密码" /></div>
         <div class="field"><label>确认新密码</label><input class="input" id="p_cfm" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="再次输入新密码" /></div>
         <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="saveNewPin()">保存新密码</button>
@@ -4842,20 +5070,19 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
               document.body.appendChild(a);
               a.click();
               a.remove();
-              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              setTimeout(() => URL.revokeObjectURL(url), 1200);
               showToast('已导出 JSON 备份文件');
             } catch (e) {
-              if (e && e.name === 'AbortError') return;
-              showToast('导出失败，可尝试复制备份文本');
+              const ok = await copyTextSafe(jsonStr);
+              showToast(ok ? '已复制备份 JSON 到剪贴板' : '导出失败，请重试');
             }
           }
         },
         {
-          label: '复制备份 JSON 到剪贴板',
-          action: () => {
-            copyTextSafe(jsonStr).then(ok => {
-              showToast(ok ? '已复制备份文本，可粘贴保存' : '复制失败，请使用文件导出');
-            });
+          label: '复制全部 JSON 备份文本',
+          action: async () => {
+            const ok = await copyTextSafe(jsonStr);
+            showToast(ok ? '已复制全部备份 JSON' : '复制失败，请重试');
           }
         }
       ]);
@@ -4877,9 +5104,13 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
             ledgers: Array.isArray(parsed.ledgers) ? parsed.ledgers : [],
             birthdays: Array.isArray(parsed.birthdays) ? parsed.birthdays : [],
             events: Array.isArray(parsed.events) ? parsed.events : [],
-            customSoundsMeta: Array.isArray(parsed.customSoundsMeta) ? parsed.customSoundsMeta : [],
-            mailLogs: Array.isArray(parsed.mailLogs) ? parsed.mailLogs : []
+            customSoundsMeta: (Array.isArray(parsed.customSoundsMeta) ? parsed.customSoundsMeta : []).filter(s => s && customAudioUrls[s.id]),
+            mailLogs: Array.isArray(parsed.mailLogs) ? parsed.mailLogs : [],
+            processedMailKeys: Array.isArray(parsed.processedMailKeys) ? parsed.processedMailKeys : []
           };
+          if (state.settings.mailSyncMode === 'imap_bridge' || !state.settings.mailSyncMode) {
+            state.settings.mailSyncMode = 'imap_direct';
+          }
           sanitizeAllRingtones();
           saveState(true);
           render();
@@ -4951,7 +5182,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
       updatePinDots();
       document.getElementById('lockScreen').classList.remove('open');
       syncNativeNotifications();
-      if (state.settings.mailAutoSync && state.settings.billApiUrl && navigator.onLine) {
+      if (canAutoSyncMail()) {
         syncBillApi(true);
       }
     }
@@ -5031,10 +5262,8 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         el.addEventListener('touchmove', e => {
           if (!mDragging || !e.touches || e.touches.length !== 1) return;
           const dy = e.touches[0].clientY - mStartY;
-          if (dy > 0) {
-            mDeltaY = dy;
-            sheet.style.transform = `translateY(${Math.min(dy, 220)}px)`;
-          }
+          mDeltaY = Math.max(0, dy);
+          sheet.style.transform = mDeltaY > 0 ? `translateY(${Math.min(mDeltaY, 260)}px)` : '';
         }, { passive: true });
         const endDrag = () => {
           if (!mDragging) return;
@@ -5053,14 +5282,25 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
       };
       bindSheetSwipe(document.getElementById('modalGrabber'));
       bindSheetSwipe(document.getElementById('modalHeader'));
-
-      // 4) iOS 虚拟键盘弹出时自动居中聚焦输入框
+      // 4) iOS 虚拟键盘弹出时自动居中聚焦输入框并补充底部滚动空间，收起时复位视口防止错位留白
       document.addEventListener('focusin', e => {
         const t = e.target;
         if (!t || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+        shell.classList.add('kb-open');
         setTimeout(() => {
           try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {}
         }, 260);
+      });
+      document.addEventListener('focusout', e => {
+        const t = e.target;
+        if (!t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+        setTimeout(() => {
+          const active = document.activeElement;
+          if (!active || !/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
+            shell.classList.remove('kb-open');
+            try { window.scrollTo(0, 0); } catch (err) {}
+          }
+        }, 120);
       });
 
       // 5) 桌面端键盘体验：锁屏直敲数字解锁，Esc 关弹窗
@@ -5133,7 +5373,7 @@ HTTPServer(("0.0.0.0", 8787), Handler).serve_forever()`;
         } else {
           isLocked = false;
           syncNativeNotifications();
-          if (state.settings.mailAutoSync && state.settings.billApiUrl && navigator.onLine) {
+          if (canAutoSyncMail()) {
             setTimeout(() => syncBillApi(true), 1200);
           }
         }
